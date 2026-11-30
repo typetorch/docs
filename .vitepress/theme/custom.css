@@ -46,3 +46,20 @@
 	max-width: 1152px;
 	margin: 0 auto;
 }
+
+/* Wide screens: half the default side padding around the page body (32px -> 16px each), and the
+   reclaimed room (plus the empty gutter the 688px cap left) goes to the text column, so pages
+   aren't squeezed into the centre. Selectors carry `html` to outrank VitePress's scoped styles. */
+@media (min-width: 1280px) {
+	html .VPDoc {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+	html .VPDoc .content {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+	html .VPDoc.has-aside .content-container {
+		max-width: 848px;
+	}
+}
