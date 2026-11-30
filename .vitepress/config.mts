@@ -285,6 +285,7 @@ const config = withMermaid(
 				{ text: "Docs", link: "/docs", activeMatch: "^/(docs|getting-started|agents)(/|$)" },
 				{ text: "Guides", link: "/guides/runtime-api", activeMatch: "^/guides/" },
 				{ text: "Reference", link: "/reference/cli", activeMatch: "^/reference/" },
+				{ text: "What's new", link: "/whats-new", activeMatch: "^/whats-new" },
 				{
 					text: "For agents",
 					activeMatch: "^/agents/",

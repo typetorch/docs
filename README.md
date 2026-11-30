@@ -194,7 +194,8 @@ published by hand in Studio with **Publish as Plugin**. Install from the GitHub 
 These Markdown files are also the site at [www.typetorch.dev](https://www.typetorch.dev) (and `typetorch.dev`): VitePress,
 served by a Cloudflare Worker. `bun install`, then `bun run docs:dev` for a live preview, `bun run docs:build` to build
 (dead links fail it). New pages go into `.vitepress/sidebar.ts`. `bun run sync:reference` copies the public package
-READMEs into `reference/`. `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
+READMEs into `reference/`; `bun run sync:whats-new` writes `whats-new.md` (the What's new page) from each package
+checkout's release tags next to this repo (`git fetch --tags` there first). `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
 `cloudflare.config.ts`; needs `cf auth login` and Node 22.18+); `bun run deploy:check` is the dry run.
 
 ## Logo

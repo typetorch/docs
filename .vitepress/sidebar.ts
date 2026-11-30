@@ -227,6 +227,7 @@ export const TOOLING: DefaultTheme.SidebarItem = {
 export const REFERENCE: DefaultTheme.SidebarItem = {
 	text: "Reference",
 	items: [
+		{ text: "What's new", link: "/whats-new" },
 		{ text: "CLI", link: "/reference/cli" },
 		{ text: "Framework", link: "/reference/framework" },
 		{ text: "Kernel", link: "/reference/kernel" },

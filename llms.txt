@@ -92,6 +92,7 @@ Key facts for agents:
 
 ## Optional
 
+- [What's new](https://www.typetorch.dev/whats-new): every package's recent releases and what changed in each, newest first
 - [CLI reference](https://www.typetorch.dev/reference/cli): every command and flag, identity, keys, registry, message format
 - [Framework reference](https://www.typetorch.dev/reference/framework): API reference
 - [Kernel reference](https://www.typetorch.dev/reference/kernel): the loader, boot, swaps, settings, fleet reports
