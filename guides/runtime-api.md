@@ -58,7 +58,7 @@ TypeTorch.features; // what the running kernel supports
 See [Branches and channels](branches-and-channels.md).
 
 `TypeTorch.features` has one boolean per kernel feature: `kernelStart`, `updatePending`, `devChanged`, `artifacts`,
-`requestReload`, `messaging`, `settings`, `runDetached` and `liveDebug`. All are `false` outside a running kernel.
+`requestReload`, `messaging`, `settings`, `runDetached`, `liveDebug` and `reserveServer`. All are `false` outside a running kernel.
 
 ## How this generation started
 
@@ -187,6 +187,30 @@ TypeTorch.setServerInfo({ mode: "ranked" }); // public fields of this server, in
 ```
 
 Kernel 0.3.8+. See [Cross-server messages and the server list](messaging.md).
+
+## Reserved servers for your own teleports (server only)
+
+```ts
+// Send a player to a fresh reserved server that runs THIS server's branch, with your own teleport data.
+const reserved = TypeTorch.reserveServer();
+if (reserved.ok) {
+	const options = new Instance("TeleportOptions");
+	options.ReservedServerAccessCode = reserved.accessCode!;
+	options.SetTeleportData({ ticket: makeTicket(reserved.privateServerId!) });
+	TeleportService.TeleportAsync(game.PlaceId, [player], options);
+} else warn(`reserveServer: ${reserved.error}`);
+```
+
+- A plain `TeleportService:ReserveServer` server has no branch record, so it boots the universe's default (prod)
+  branch: players sent from a dev branch land on another build. `reserveServer` records the new server on this
+  server's branch, so it boots that branch's head. Kernel 0.5.9+ (`TypeTorch.features.reserveServer`); older kernels
+  return `{ ok: false, error: "kernel too old" }`.
+- It doesn't teleport: you do, with your own `TeleportOptions`. `accessCode` is server-only data; never send it to a
+  client. Clients calling it throw.
+- Always this server's branch: game code can't open another branch (prod code must not start dev builds).
+- No dev check, at most 20 calls a minute per server (`"rate limited"`); it yields (ReserveServer and a DataStore
+  write). Other errors: `"studio"`, `"no kernel"` (edit mode), `"no artifact on branch <b>"`, `"ReserveServer: ..."`,
+  `"could not save the branch: ..."`, `"kernel error: ..."`.
 
 ## Detached jobs (server only)
 

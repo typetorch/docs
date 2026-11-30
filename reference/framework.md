@@ -399,6 +399,17 @@ TypeTorch.runDetached(() => store.StartSessionAsync(`Player_${userId}`)).then((p
   run at once per server (then it throws); one past 60 s is logged and flagged in Server > Status. Older kernels
   throw "needs kernel 0.3.8; use the DataHost job queue (Player data guide)": the other option, which works on every
   kernel. `features.runDetached` tells which one this server has.
+- **`reserveServer(options?)`** (framework 0.7.5, kernel 0.5.9, server only; `src/reserve-server.ts`): reserves a
+  server for the game's OWN teleport and records it in the kernel's private branch registry on THIS server's branch,
+  so it boots this branch's head. A plain `TeleportService:ReserveServer` server has no record and boots the
+  universe's default branch, so players sent from a dev branch would land on the prod build. It does not teleport:
+  teleport with your own `TeleportOptions` (`ReservedServerAccessCode = accessCode`, `SetTeleportData(...)`), e.g. a
+  ticket bound to `privateServerId`. Returns `{ ok, accessCode?, privateServerId?, branch?, error? }` and never
+  throws on a server (clients throw). Never another branch (prod game code must not start dev builds; `options` takes
+  no branch). No dev check; at most 20 calls a minute per server (`"rate limited"`); yields (ReserveServer + a
+  DataStore write). Other errors: `"studio"`, `"kernel too old"` (before kernel 0.5.9), `"no kernel"` (edit mode),
+  `"no artifact on branch <b>"`, `"ReserveServer: ..."`, `"could not save the branch: ..."`, `"kernel error: ..."`.
+  `features.reserveServer` tells whether this server's kernel has it. `accessCode` is server-only data.
 - **Live debug: `remoteDebug` and `fleet`** (framework 0.7.1, kernel 0.5.7, server only; `src/live-debug.ts`,
   plans/34): the game's own read-only commands and streams for the backend explorer's server page (`/servers/<JobId>`),
   and its own columns on the Fleet page. Import them (`import { fleet, remoteDebug } from "@typetorch/framework"`) or
@@ -430,7 +441,9 @@ TypeTorch.runDetached(() => store.StartSessionAsync(`Player_${userId}`)).then((p
     second while the page is open; a sample at most 16 KB of JSON (bigger is dropped).
   - Getters and samplers run on kernel threads under pcall with a short deadline (a column that throws, yields or
     returns anything else is empty): keep them cheap, don't yield.
-  - Names `^[a-z][a-z0-9_]{0,31}$`; at most 16 columns, 32 commands and 8 streams; labels at most 40 characters,
+  - Framework 0.7.4: every server also has the built-in column `tt_framework` (**Framework**, its TypeTorch framework
+    version, shown on the Fleet page by default). It takes one of the kernel's 16 slots, and `tt_` names are reserved.
+  - Names `^[a-z][a-z0-9_]{0,31}$`; at most 15 columns, 32 commands and 8 streams; labels at most 40 characters,
     descriptions 200. A bad name or option, a duplicate or one past a limit throws at once; each call returns a
     function that removes the entry (give it to a trove). Registrations in one frame reach the kernel as one
     declaration; ones made before the generation is bound (module top level) are sent when it is.
@@ -642,22 +655,25 @@ const variant = analytics.experiment("onboarding", ["short", "long"]); // same a
   through the server: about 13 KB a minute for an active player (18 KB as stored base64), under 1 KB for an idle one;
   the per-recording caps (256 KB, 80 chunks) still apply, and 10 minutes of an active player fit inside them. Set
   `recordSeconds` to the length of your first round (e.g. 300) to record it whole.
+- **Extended recording** (framework 0.7.2, plans/36): an add-on to the first-session recording, below.
 - **Player data collected:** the analytics are about identifiable players. Rows carry the pid, and the pid maps to the
   UserId (the DataStore record below, and the identity rows the dev's server keeps), so every row, recording and
   feedback text can be traced to a Roblox account. The join row has the player's country, locale, account age,
   membership, policy flags, friends in the server and join data; the device row their device and screen. The extended
-  recording (framework 0.7.2, plans/36) stores the game's on-screen UI as drawn: usernames and display names (the
-  player's and other players') wherever the game's UI shows them, and the text typed into TextBoxes (no privacy
-  filters). Feedback rows keep the text the player wrote. Not collected: Roblox chat messages (CoreGui, not visible
-  to the recorders); the first-session recording logs no keys while a TextBox or the chat has focus, and `tech` error
-  texts have player names replaced by `<player>`.
+  recording's UI stream (below) stores the game's on-screen UI as drawn: usernames and display names (the player's and
+  other players') wherever the game's UI shows them, and the text typed into TextBoxes (owner decision, plans/36: no
+  privacy filters). Feedback rows keep the text the player wrote. Not collected: Roblox chat messages (CoreGui, not
+  visible to the recorder); the first-session recording logs no keys while a TextBox or the chat has focus, and
+  `tech` error texts have player names replaced by `<player>`.
 - **Identities** (option `identity`, default on): once the pid is known, one row `{ pid, uid, t }` (the UserId, nothing
   else) per session goes to the dev's own server only, never into the events: duckdb games in the batch body, Basin
   games to the backend (the record's `backend` url + `/v1/identity`, or the `identity` / `identityToken` settings). The
   analytics server keeps pid -> UserId in a deletable table (support lookups, Right to Erasure).
-- **Player ids:** DataStore `TypeTorchAnalytics`, key `p/<UserId>` -> `{ pid, first, last }`: one read per join, a
-  write on the first join and at leave. Deleting the key (Right to Erasure) removes the pid <->
-  UserId link; rows left behind are unlinked, not anonymous (an extended recording still shows on-screen names).
+- **Player ids:** DataStore `TypeTorchAnalytics`, key `p/<UserId>` -> `{ pid, first, last, play }`: one read per join,
+  a write on the first join and at leave (which also adds the session's seconds to `play`, the total playtime; records
+  from before 0.7.2 have none). Deleting the key (Right to Erasure) removes the pid <-> UserId link (and, on duckdb, the
+  backend's erasure deletes the rows); rows left behind are unlinked, not anonymous: an extended recording still shows
+  any names that were on screen.
 - **Sending:** one queue on the server (10,000 events; over that the oldest are dropped and counted), a flush every
   `flushSeconds` (15) or at 500 rows, at most ~10 HttpService requests a minute, retries with backoff, and a last
   flush on shutdown (kernel 0.3.2). Delivery is at least once (a swap mid-request sends that batch again).
@@ -686,15 +702,53 @@ const variant = analytics.experiment("onboarding", ["short", "long"]); // same a
 - **Friends in the server** (the join's `friends`): one `Players:GetFriendsAsync` per join (at most 10 pages, none
   when the player is alone) intersected with the players there, not a web call per player.
 
+### Extended recording and `replay`
+
+Some recorded sessions (above) also record, as `tt-ext-1` rows next to the tt-rec-1 ones: my character's joints (R6 and
+R15) and animations, other players' characters and the models the game tracks (positions, clothing, the animations
+their Animators play), the camera's FOV and the viewport, and the on-screen UI as drawn (the PlayerGui's GuiObjects
+with their absolute rects, text, images, strokes, corners and gradients). The explorer replays them. Who gets it is the
+built-in experiment `tt_extended_recording` (`["off", "on"]`): a recorded session of a player with under
+`extended.maxPlaytime` (60 s) of total playtime is assigned a variant, both arms are stamped (`off` is the control for
+the FPS comparison: the client `tech` row's `fps` by arm, plus the recorder's own `xb`, `xms`, `xmax`, `xui`), and `on`
+records for `extended.seconds` (300) after the first input. No experiment in the settings: nobody. Paused while the
+player is AFK. The dials are the settings' `extended` (SCHEMA.md "Sink settings"); `"dryRun": true` builds everything
+and sends only the counters. A 10% rollout, in `backend.analytics`:
+
+```json
+{ "experiments": { "tt_extended_recording": { "weights": [9, 1] } }, "extended": { "dryRun": false } }
+```
+
+What it follows besides players is up to the game, through the `replay` namespace (client and server; no tags, a
+list in the framework; each call returns a cleanup for a trove):
+
+```ts
+import { replay } from "@typetorch/framework";
+
+replay.track(bossModel, "boss"); // a Model or BasePart, as a kind (1-32 of letters, digits, _ - .)
+replay.trackChildren(Workspace.Mobs, "zombie"); // every Model with a Humanoid / Animator / AnimationController under it
+replay.setAfk(player, true); // server: the game's AFK flag; the extended streams pause until the player's next input
+replay.active(); // client: the extended streams record me now (dry runs too; false while AFK)
+```
+
+- Server calls reach every client through the framework's own replicated list (`ReplicatedStorage.TypeTorchReplay`,
+  ObjectValues: the instance and the kind; models that stream in later still arrive); `trackChildren` mirrors the
+  container once and each client follows its children. Client calls are that client's own (client-drawn mobs).
+- The list belongs to the generation: a hot swap drops it and the game's new code registers again.
+- The recorder keeps the `entMax` (24) nearest within `entRadius` (150 studs) of the camera; animations come from
+  `Animator.AnimationPlayed` and the tracks' `Stopped` (signals, no polling). The UI is polled in time slices of
+  `uiBudgetMs` (0.25 ms a frame; phones and tablets 0.6 of it), halved under 30 fps and paused under 20: the
+  MicroProfiler labels are `TT.ext`, `TT.ext.ui`, `TT.ext.ent`, `TT.ext.pose`.
+
 **Settings, framework 0.4.0 / kernel 0.4.0 (plans/21):** the record's `backend` = `{ url, key, ingest?, analytics?: { flushSeconds,
-recordShare, recordSeconds, positions, techEvery, experiments, joinLaunchPrefix, joinData } }` is the whole sink: DuckDB
+recordShare, recordSeconds, positions, techEvery, experiments, joinLaunchPrefix, joinData, extended } }` is the whole sink: DuckDB
 at `<url>/v1/ingest` with the one key (Basin identities to `<url>/v1/identity`). Framework 0.7.2 (plans/35): an
 optional `backend.ingest` URL (separate ingest servers, `typetorch backend setup --ingest <url>`, CLI 0.19.0) sends the
 events to `<ingest>/v1/ingest` with the same key; the kernel and everything else keep `url`. A bad `ingest` value
 falls back to `<url>/v1/ingest` and the server warns once. `typetorch backend setup` writes it
 (`--flush-seconds`, `--record-share`; `writeBackendSettings()` in `@typetorch/backend` runs it, and `bun run local`
 too), and `typetorch experiment` writes `experiments`. The other dials (`recordSeconds`, `positions`, `techEvery`,
-`joinLaunchPrefix`, `joinData`) have no CLI writer yet: `backend setup` keeps them when the record has them, and
+`joinLaunchPrefix`, `joinData`, `extended`) have no CLI writer yet: `backend setup` keeps them when the record has them, and
 `positions` can be set in code with the engine option. The old `analytics` value below is read while `backend` is
 missing, and stays the way to a Basin sink. The engine also tells the kernel each player's pid (`setAnalyticsId`: the
 kernel's error reports count affected players by pid, never by name) and counts its own DataStore and HTTP requests
@@ -768,7 +822,7 @@ bun run build   # rbxtsc --type package -> out/
   Attention issues.
   The others, each on the compiled `out/`: `test-hot-assets` (manifest parser, AssetSync decisions incl. the backup
   vouch, live-copy rules), `test-messaging` (messaging and the server list), `test-settings` (`liveConfig` and the
-  settings lines), `test-live-events` (scheduled live events on a fake clock), `test-detached` (`runDetached`), `test-live-debug` (`remoteDebug` / `fleet`: names, limits, the client,
+  settings lines), `test-live-events` (scheduled live events on a fake clock), `test-detached` (`runDetached`), `test-reserve-server` (`reserveServer`: pass-through, older kernels, edit mode, odd answers), `test-live-debug` (`remoteDebug` / `fleet`: names, limits, the client,
   older kernels, one declaration per frame, the handlers, columnsChanged), `test-dev-access` (the dev-only tools rule and every gate through
   it), `test-remote-debug` (the remote debug ops and their limits), `test-net-inspect` (packet capture),
   `test-explorer-core` (Dex), `test-toolbox-sanitize` (the Creator Store sanitizer), `test-sha256` (SHA-256 / HMAC in util and the
