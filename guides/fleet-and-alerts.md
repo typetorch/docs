@@ -97,6 +97,8 @@ bun run typetorch alerts --follow --level critical
   more line says how many game servers the build crashed (it doesn't change the exit code).
 - **`alerts [--follow] [--level info|warning|critical] [--since <minutes>]`:** the last 60 minutes by default;
   `--follow` keeps printing new ones.
+- **`exec <JobId> (-e <code> | --file <f> | -)`:** run a Luau snippet on one live server and print its output and
+  returns: [Remote exec](#remote-exec).
 - **`deploy --wait`** reads the same reports: [Deploy and rollback](deploy-and-rollback.md#wait-and-automatic-rollback).
 
 In PowerShell, quote `"#42"`.
@@ -341,6 +343,70 @@ Live map, Deploys, Errors, Performance, Query and Settings ([The explorer](explo
 
 Keep the backend current with the kernel: an older backend answers 404 to bundles, and the server then stops sending
 them for its lifetime.
+
+## Remote exec
+
+Remote exec runs a short Luau snippet on **one live game server** and shows what it printed and returned. Use it to read
+live values: a module's state, how many mobs exist, what a player's data looks like right now on the server where a bug
+happens. It needs kernel 0.6.0+ on the server, a backend with the exec route, and CLI support (`typetorch exec`).
+
+```sh
+bun run typetorch servers                                    # find the JobId
+bun run typetorch exec <JobId> -e "return modules.RoundService.state"
+bun run typetorch exec <JobId> -e "return #players, workspace.Mobs:GetChildren()"
+bun run typetorch exec <JobId> --file probes/round.luau --timeout 20
+echo "print(game.PlaceVersion)" | bun run typetorch exec <JobId> -
+```
+
+**How it works.** The CLI compiles the snippet on your PC with Lune and signs it with your prod signing keys (the same
+keys as prod deploys). It sends the bytecode to the backend, which wakes the server and hands it over on the remote
+debug channel. The kernel checks the signature, the JobId and the expiry, then runs the bytecode in a small Luau VM
+(Fiu) with a deadline and an instruction budget. The answer comes back like every remote debug answer, scrubbed of
+secrets. Typical time: 1-3 s.
+
+**What the snippet sees.** `game`, `workspace`, `Enum`, `Instance`, the datatypes, `task`, the standard libraries,
+`print` and `warn` (captured, and also written to the server log as `[exec <id>]`), `inspect(value, depth?)`,
+`players` (name -> Player), and from the framework `modules` (name -> the running module) and `TypeTorch`. When the
+framework can't give them (an older framework, a broken build), they are nil and the answer says why. `return` values
+come back as JSON: tables up to depth 6, Instances as `{ instance, class }`, functions as `"<function>"`.
+
+**Turn it on.** It is off by default, and the signed settings record decides, so game code can't turn it on:
+
+1. `typetorch exec enable`: dev-rules servers only (private servers of dev branches).
+2. Try it there.
+3. Later, if you want it on prod: `typetorch exec enable --prod` (asks y/N at your terminal). Prod rules = every public
+   server, and servers of prod branches.
+4. `typetorch exec disable` is the kill switch: servers stop within seconds. `exec enable` without `--prod` turns prod
+   off again and keeps dev.
+
+**The grant (prod).** Agents on your PC can sign, so the CLI adds a local check. On a prod-rules server, `typetorch exec`
+needs a live grant that you make at your own terminal:
+
+```sh
+bun run typetorch exec grant --minutes 30 --job <JobId>   # y/N; --job is optional (all prod servers)
+bun run typetorch exec revoke                             # end it now
+```
+
+The grant lasts 30 minutes by default, at most 240. It is refused when the terminal isn't interactive, so an agent
+can't make one. Without a grant, `exec` stops with exit code 2 and prints the grant command for you.
+
+**Limits.** Source at most 32 KB. Deadline 10 s (`--timeout` 1-30; yields like `task.wait` and DataStore reads are
+fine). An instruction budget stops endless loops. One exec at a time per server, 6 a minute per server. Output at most
+2,000 lines or 128 KB, returns at most 96 KB (cut, and the answer says so). The VM is 10-50 times slower than normal
+Luau: fine for reading values, not for heavy work.
+
+**What is audited.**
+- The backend: who, from which address, the JobId, the bytecode's hash and size, the `--label` and the outcome
+  (`<data dir>/audit/remote-exec.jsonl` and the explorer's Audit tab). It never sees your source, and never stores the
+  answer.
+- The server: one log line per exec, and counters in its status.
+- Your PC: every exec with its full source, JobId and outcome in `.typetorch/exec-log.jsonl` (`typetorch exec log`).
+
+**Exit codes.** 0 ok, 1 the snippet errored (the error and traceback are printed in red), 2 refused (no grant, exec
+off, a signature the server doesn't trust, the rate limit). `--json` prints the raw answer.
+
+**Be careful on prod.** The snippet can do anything the server can: change player data, write DataStores, kick or
+teleport players. Read values; change state only when you mean to.
 
 ## Debugging endpoints
 

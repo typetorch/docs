@@ -64,7 +64,9 @@ shipping a visible swap.
    is a kernel update the user asked for, see "Updating the kernel in a game"), `kernel restore`, `keys ...`, `assets
    sync|status`, `kernel soft-shutdown` (it moves players; the user's own command), `test --cloud`, `servers`, `report`, `alerts`, `backend setup`, `update`, `doctor` (it probes the key
    and publishes a test message). Don't start `remote-claude` (`typetorch dev`), the analytics server or a tunnel.
-   These go in the final list.
+   These go in the final list. **Allowed:** `typetorch exec <JobId> ...` snippets that READ live values, on the terms in
+   [Reading live values (remote exec)](#reading-live-values-remote-exec). Never `exec grant`, `exec enable` or
+   `exec disable`.
 3. **Never push.** Local commits on a new branch are fine. Don't rewrite history, don't force anything.
 4. **Don't edit TypeTorch itself:** `node_modules/@typetorch/*`, the reference `../template`, or any other TypeTorch
    checkout. Copy from them.
@@ -837,6 +839,33 @@ kernel lives in the place, so it changes with a place publish and new servers. T
    user publishes from Studio (File > Publish to Roblox).
 5. **Check a fresh server boots the new kernel:** the user joins a new server (old ones keep the old kernel until they
    close); F9 > Server shows `[TypeTorch] kernel <new version>` and `/tt status` answers.
+
+## Reading live values (remote exec)
+
+`typetorch exec <JobId> -e "<code>"` runs a Luau snippet on one live game server and prints its output and return
+values ([Remote exec](../guides/fleet-and-alerts.md#remote-exec)). You may use it to read live values while you debug:
+
+```sh
+bun run typetorch exec <JobId> -e "return modules.RoundService.state"
+bun run typetorch exec <JobId> -e "return #players"
+bun run typetorch exec <JobId> --file probe.luau --label "round probe"
+```
+
+- **Read, don't change.** Snippets read values: module state, counts, settings the game reads, a player's live data.
+  On a **prod-rules** server (every public server, and servers of prod branches) never change state: no player data,
+  no DataStore writes, no kicks or teleports, no settings, no calls into the game that change something. Only when the
+  owner explicitly asked for that exact change.
+- **Dev-rules servers** run your snippet at once. Still prefer reads; say what any write would do before you run it.
+- **Prod needs the owner's grant.** Without it, `exec` stops with exit code 2 and prints
+  `typetorch exec grant --minutes 30 --job <JobId>`. Give that line to the owner to run at their own terminal. Never try
+  to create a grant yourself, never edit `.typetorch/exec-grant.json`, and never work around the check.
+- **JobIds** come from the owner (the explorer's Fleet page, the dev menu, a debug bundle). `typetorch servers` falls
+  under rule 2: ask first.
+- **Exit codes:** 0 ok, 1 the snippet errored (fix the snippet), 2 refused (exec off, no grant, rate limit: tell the
+  owner, don't retry in a loop). At most 6 execs a minute per server.
+- **Keep snippets short** (at most 32 KB, 10 s by default, `--timeout` up to 30). No endless loops: the VM stops them.
+- Every exec is logged with its full source on the owner's PC (`typetorch exec log`) and audited on the backend.
+  Mention in your report which snippets you ran on which servers.
 
 ## Fresh setup path
 
