@@ -60,8 +60,9 @@ The Projects, analytics and tools use Roblox's own APIs and do not need a backen
      approve the consent page and come back to the app.
    - **Use the admin token.** Paste the backend's admin token once. The app trades it for a device token and forgets the
      admin token. Over `http://` the app asks first.
-3. The sign-in gives a role. **admin** can use everything the admin token can. **web** is read-only, like the explorer's
-   viewers.
+3. The sign-in gives the permissions of your groups on that backend
+   ([members](backend-operations.md#members)): an owner can use everything the admin key can, a viewer only reads. A
+   phone signed in as read-only (the **web** role) never gets more than a viewer holds.
 
 The phone keeps a mobile token (`ttm_...`) for each backend, in the phone's secure storage. The token lasts 60 days by
 default, and the backend can set 30 to 90. The app renews it when fewer than 15 days remain, and the old token is revoked

@@ -94,8 +94,8 @@ backend) a server answers within seconds; else at its next heartbeat (up to 30 s
   keeps the last 120 s per server (bounded in size), never writes them to disk, a log or the event bus, and drops them
   the moment the server closes or is lost. The explorer keeps them in the page only.
 - Command args are audited by size only, never their values. Answers are never stored or logged.
-- The routes that run commands, watch servers and read streams or the live map are owners only; the read-only web role
-  sees the Fleet columns.
+- The routes that run commands, watch servers and read streams or the live map need the `fleet:debug` permission (owners
+  have it; [Permissions](backend-operations.md#permissions)); a viewer sees the Fleet columns.
 
 ## Routes
 

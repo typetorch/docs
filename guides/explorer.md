@@ -23,16 +23,24 @@ Contents: [Sign in and roles](#sign-in-and-roles) · [Pages](#pages) · [The fil
 
 ## Sign in and roles
 
-| Who | Role | How they sign in |
-|---|---|---|
-| **Owners** (the access list in the game's [signed settings](settings.md), sent by the CLI on every settings write) | admin | Sign in with Roblox (the backend's own OAuth app), Sign in with typetorch.dev, or the admin token |
-| **Viewers** (Roblox UserIds in `TYPETORCH_WEB_VIEWERS`, or on the Settings page) | web (read-only) | Sign in with Roblox or typetorch.dev; there is no token for this role |
+Access comes from **groups**: people are members of groups, keys are in groups, and each group gives a set of
+permissions ([Keys, groups and members](backend-operations.md#keys-groups-and-members)).
 
-- The **web** role sees the game's data (queries, SQL, errors, fleet lists, server pages) but never the server's own
+| Who | Group | How they sign in |
+|---|---|---|
+| **Owners** (the access list in the game's [signed settings](settings.md), sent by the CLI on every settings write) | admin | Sign in with Roblox (the backend's own OAuth app), Sign in with typetorch.dev, or the admin key |
+| **Viewers** (Roblox UserIds in `TYPETORCH_WEB_VIEWERS`, or on the Settings page) | viewer (read-only) | Sign in with Roblox or typetorch.dev |
+| **Members** added on Settings, Access, Members (or `typetorch members add`) | the groups given there | Sign in with Roblox or typetorch.dev |
+| **A key** whose groups give `explorer:read` (viewer, analyst, admin) | the key's groups | paste it into the token login |
+
+- A **viewer** sees the game's data (queries, SQL, errors, fleet lists, server pages) but never the server's own
   configuration, and every write answers 403. Its sessions show **read-only** next to the name. The pages marked
-  *owners* below are hidden from it.
+  *owners* below need more than a viewer holds and are hidden from it. The page reads the caller's `permissions`
+  (`GET /v1/auth/me`) to decide what to show; the backend checks every request anyway.
 - A session lasts 3 days from sign-in (`TYPETORCH_SESSION_MAX_DAYS`) and survives backend deploys.
-- `TYPETORCH_TOKEN_LOGIN=off` hides the admin-token login in the browser (the CLI's Bearer token still works).
+- `TYPETORCH_TOKEN_LOGIN=off` hides the token login in the browser and ends the sessions it made (the CLI's Bearer
+  keys still work).
+- **Settings** has tabs: General (runtime settings), Access (Keys, Groups, Members, Devices) and Audit.
 - Details: [Security model](security.md), [API keys](api-keys.md), and the backend README's
   [Security](https://github.com/typetorch/backend#security).
 
