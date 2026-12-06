@@ -138,7 +138,7 @@ get an allowlisted environment without any key. Keys are never printed.
 | `OPENCLOUD_PLACE_KEY` | `kernel deploy`, `kernel restore` (manual only) | `universe.place.luau-execution-session:read` + `:write` (the default luau engine: Luau Execution tasks patch and save the place) and `asset:read` (place versions); `universe.place:write` only to publish files (`--place-file`, `kernel restore <file>`, `--replace-place`). **Roblox has no API-key route for downloading place files**: Asset Delivery needs `legacy-asset:manage`, which can't be granted to API keys, and `universe.place:read` shipped but only covers the place version history (`/place-version-history-api/v1/{placeId}/history`, `/contributors`; a key limited to one experience even gets 403 "Scope must be configured to allow all resources" there) |
 | `OPENCLOUD_API_KEY` (alias `ROBLOX_API_KEY`) | any job without its own key | all of the above |
 | `TYPETORCH_API_KEY` | the TypeTorch backend's **game key** (write-only): `backend setup` checks it and writes it into the settings record (game servers post heartbeats, events and errors with it); the CLI posts alerts and chart marks with it. **Since CLI 0.9 never a Roblox key**: an old value that still looks like one (the same as an Open Cloud variable, or the CLI 0.8 layout next to `TYPETORCH_FLEET_INGEST_TOKEN`) is refused with the rename to do | - |
-| `TYPETORCH_ADMIN_TOKEN` | the backend's **admin token**: `servers`, `report`, `alerts`, `--wait`, the owner list (`PUT /v1/access`), `notify`, `experiment list`, `keys create` / `list` / `revoke`, `backend migrate`; never goes into the record | - |
+| `TYPETORCH_ADMIN_TOKEN` | the backend's **admin token**: `servers`, `report`, `alerts`, `--wait`, the owner sync (`PUT /v1/access`), `notify`, `experiment list`, `keys create` / `list` / `revoke` (and `apikeys`, `roles`, `users`), `backend migrate`; never goes into the record | - |
 | `BASIN_SEND_TOKEN` | (CLI 0.19) the Cloudflare API token that may send to the Basin streams: `backend setup --analytics basin` signs it into the record's `analytics` sink (game servers post with it); `backend migrate --to-basin` hands it to the backend's job | Pipelines Send |
 | `TYPETORCH_OLD_ADMIN_TOKEN` | (CLI 0.19) the OLD server's admin token for `backend migrate --from` (with the old keys reused, the same value as `TYPETORCH_ADMIN_TOKEN`); sent only to the new server, which stores it encrypted | - |
 | `BASIN_SQL_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`, `BASIN_BUCKET`, `BASIN_NAMESPACE` (default `typetorch`) | (CLI 0.19) `backend migrate --from-basin`: what the backend reads Basin's Iceberg tables in R2 with (the names the backend's Basin store uses); only the token is a secret | R2 Data Catalog read |
@@ -250,7 +250,8 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch backend bless [--url <url>] [--no-open]` | trusts one browser for admin when you sign in with typetorch.dev: sends the public signing keys to the backend, signs its one-time challenge with the main prod key (it never leaves this PC) and opens the single-use link (5 minutes) |
 | `typetorch report <seq\|artifact\|latest> [--branch]` | what the servers did with one deploy; exits 1 when one failed or rolled back (see "Fleet") |
 | `typetorch keys init [--key-file]` / `keys init --fallback [--force] [--yes]` / `keys rotate [--yes]` / `keys resign` | the signing keys: see "Signing prod deploys" |
-| `typetorch keys create --name <name> --role <game\|lookup\|support\|analyst\|admin> [--expires 365d\|90d\|1y]` / `keys list [--all]` / `keys revoke <id>` | (CLI 0.19.0) named API keys with roles on the backend (plans/31), with `TYPETORCH_ADMIN_TOKEN`: for tools that must not hold the admin token (a support bot reading one player's rows). `create` prints the key `ttk_<id>_<secret>` ONCE (`--json`: in `key`) and never writes it anywhere; `list` shows id, name, role, scopes, expiry, last use, built-in / revoked; `revoke` ends one at once (built-in `env:*` keys, the env tokens, are rotated in the backend's environment instead) |
+| `typetorch keys create --name <name> --role <game\|lookup\|support\|analyst\|admin> [--expires 365d\|90d\|1y]` / `keys list [--all]` / `keys revoke <id>` | (CLI 0.19.0) named API keys with roles on the backend (plans/31), with `TYPETORCH_ADMIN_TOKEN`: for tools that must not hold the admin token (a support bot reading one player's rows). `create` prints the key `ttk_<id>_<secret>` ONCE (`--json`: in `key`) and never writes it anywhere; `list` shows id, name, role, scopes, expiry, last use, built-in / revoked; `revoke` ends one at once (built-in `env:*` keys, the env tokens, are rotated in the backend's environment instead). The backend now puts keys in groups; a role maps to the group of the same name (`game` = `fleet`) |
+| `typetorch apikeys create <name> --role <role>[,<role>] [--expires 365d]` / `apikeys list` / `apikeys revoke <id>`, `typetorch roles list`, `typetorch users list\|add\|remove` | (newer CLI) API keys with roles, the roles and their permissions, and the Roblox users, with `TYPETORCH_ADMIN_TOKEN`. See [Keys, roles and users](../guides/backend-operations.md#keys-roles-and-users) |
 | `typetorch pin <artifact> --branch <b> (--servers <ids> \| --pct <1-99>)` / `pin --unpin --branch <b> (--servers <ids> \| --all)` | A/B experiment pins, signed on prod-channel branches; `--by`, `--dry-run` |
 | `typetorch reject <id> [--reason]` / `typetorch proposals [--all]` | drop a proposal / list them |
 | `typetorch assets sync [--dry-run] [--deploy <branch>] [--place-version <n> \| --studio-export <file>]` | hot assets: export the instances marked `TypeTorchAsset` from the place's latest published version (or the Studio plugin's export), upload new and changed ones, write `typetorch.assets.lock.json`; see "Hot assets" |
@@ -453,7 +454,7 @@ raises `seq`, signs with both keys and writes it with `matchVersion` (or `exclus
 another machine wrote in between. Then a ping on `TypeTorch/deploy`, `{"k":"settings","s":<seq>}`, makes 0.3.8 servers
 read it within seconds (`--no-ping`: within about a minute). All of them need both key files (else "run `typetorch keys
 init`"). `settings status` and `get` print no token. **After every write** the record's owners go to the backend
-(`PUT /v1/access {seq, owners}` with `TYPETORCH_ADMIN_TOKEN`; only owners may Sign in with Roblox there): a backend that
+(`PUT /v1/access {seq, owners}` with `TYPETORCH_ADMIN_TOKEN`; each owner gets the `admin` role as a user there): a backend that
 is down, refuses, or holds a newer seq is a warning, never a failed write; `typetorch access push` sends them again. Servers verify by the same strict rule as prod deploys and refuse an older seq, so game code (which
 can write DataStores) can't change it; it can only put back an older signed copy, which running servers refuse (a
 fresh write fixes it).
@@ -480,7 +481,7 @@ refused with `--force` too, because the record is readable by every server scrip
 runs the checks too. Server text in messages has terminal escapes and control characters removed, and a redirect's
 `Location` is scrubbed of the key (L5). `doctor` lists `backend url / healthz / key / admin` for typetorch.json's
 `backend.url` with your keys, the record's own backend (or the old fleet / analytics sections of a CLI 0.8 record),
-and compares the backend's owner list (`GET /v1/access`) with the signed record's owners.
+and compares the backend's owners (`GET /v1/access`) with the signed record's owners.
 
 #### Experiments
 
@@ -814,7 +815,7 @@ you host. The CLI reads it:
   `backend` = `{url, key, analytics?: {flushSeconds, recordShare}}` and, for kernels before 0.4 and frameworks before 0.4,
   the old `fleet` = `{url, token}` and `analytics` (DuckDB ingest at `<url>/v1/ingest`, the same key; an existing
   section keeps its experiments; a Basin sink is kept, see "Moving the backend") derived from it, with the game key from `TYPETORCH_API_KEY`, pings the servers, sends
-  the owner list (`PUT /v1/access`) and sets typetorch.json `"backend": { "url": ... }` (dropping CLI 0.8's `"fleet"`,
+  the owner sync (`PUT /v1/access`) and sets typetorch.json `"backend": { "url": ... }` (dropping CLI 0.8's `"fleet"`,
   which is still read with a warning). Reads use the admin token in `TYPETORCH_ADMIN_TOKEN`; alerts the CLI posts use the
   game key (the backend refuses the admin token on its game routes). Both come from the environment or the game repo's
   `.env` and are never printed or passed to a child process. Without them, `servers`, `report` and `alerts` say so in

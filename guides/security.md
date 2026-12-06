@@ -69,16 +69,20 @@ backend README's [Security](https://github.com/typetorch/backend#security) secti
 
 | Who | How they get in | Can |
 |---|---|---|
-| Game servers | the game key (`TYPETORCH_API_KEY`) as a Bearer | write events, heartbeats, deploy reports, alerts, error logs, notification intents; read nothing |
-| Admin | the admin token (`TYPETORCH_ADMIN_TOKEN`; the CLI, or the explorer's token login), or an **owner** signing in with Roblox | read and manage everything |
-| Viewer (the `web` role) | Sign in with Roblox only, for the UserIds in `TYPETORCH_WEB_VIEWERS` (or the Settings page) | read the game's data; every write answers 403; never the server's configuration or game servers' IP addresses |
-| A named key | `ttk_...` as a Bearer, with a role (`game`, `lookup`, `support`, `analyst`, `admin`) | only its role's scopes ([API keys](api-keys.md)); an `admin` key can't replace the owner list or the trust-link keys |
-| The lookup token | `TYPETORCH_LOOKUP_TOKEN` as a Bearer | `GET /v1/identity/resolve` only |
+| Game servers | the fleet key (`TYPETORCH_API_KEY`, also named `TYPETORCH_FLEET_KEY`) as a Bearer: role `fleet` | write events, heartbeats, deploy reports, alerts, error logs, notification intents; read nothing |
+| Admin | the admin key (`TYPETORCH_ADMIN_TOKEN`; the CLI, or the explorer's token login), or an **owner** signing in with Roblox: role `admin` | read and manage everything |
+| A user | Sign in with Roblox, for a UserId added on the Access tab (or `typetorch users add`): the user's roles | what their roles give |
+| A named key | `ttk_...` as a Bearer, in one or more roles (`fleet`, `viewer`, `analyst`, `support`, `lookup`, `admin`, or custom) | only its roles' permissions ([API keys](api-keys.md)); an `admin` key can't replace the owner sync or the trust-link keys |
+| The lookup key | `TYPETORCH_LOOKUP_TOKEN` as a Bearer: role `lookup` | `GET /v1/identity/resolve` only |
 
-- **Owners** are the access list the CLI sends with every settings write (`PUT /v1/access`, admin token only). Removing an
-  owner or a viewer ends their sessions on their next request. Sign-in also works through
+Every caller's access is a set of permissions from its roles, checked before any route runs:
+[Keys, roles and users](backend-operations.md#keys-roles-and-users).
+
+- **Owners** are the game's owners in the signed settings. The CLI's owner sync (`PUT /v1/access`, admin token only) gives
+  each one the `admin` role as a user. Removing a user, or a change that leaves them with no permissions, ends their
+  sessions, app tokens and push registrations at once. Sign-in also works through
   [typetorch.dev](https://github.com/typetorch/backend#sign-in-with-typetorchdev), which only confirms who someone is: the
-  role still comes from the backend's own lists.
+  access still comes from the backend's own users.
 - **Sessions** are signed JWTs in an `HttpOnly`, `SameSite=Strict` cookie, valid 3 days from sign-in
   (`TYPETORCH_SESSION_MAX_DAYS`; no idle timeout). They survive restarts and deploys; changing the admin token ends them
   all. A cookie request that changes something also needs the `X-TypeTorch: 1` header and, when the browser sends an `Origin`,
@@ -111,10 +115,10 @@ kernels or frameworks ship it to every client as before (still gated on the serv
 |---|---|---|
 | Open Cloud API key(s) | the game repo's `.env` (gitignored; CLI 0.9), or the real environment | in git, in chat, in an issue, in a screenshot, given to an agent |
 | Signing key files | `~/.config/typetorch/keys/<universeId>.key` and `.fallback.key` | inside any git work tree (the CLI refuses), copied to another machine you don't control |
-| Backend admin token (`TYPETORCH_ADMIN_TOKEN`) | the game repo's `.env` and the backend's environment | anywhere a game server or a client can read it |
+| Backend admin key (`TYPETORCH_ADMIN_TOKEN`) | the game repo's `.env` and the backend's environment | anywhere a game server or a client can read it |
 | Mobile app tokens (`ttm_...`) and the mobile app's Open Cloud key | the phone's secure storage. The backend keeps only a SHA-256 of each mobile token | in git, in logs, in a game, or on a backend (the app's key goes only to `apis.roblox.com`) |
-| Named API keys (`ttk_...`) and the lookup token (`TYPETORCH_LOOKUP_TOKEN`) | the one tool that uses it (its secret store or environment) | in a game server, a client, or a shared chat |
-| Backend game key (`TYPETORCH_API_KEY`, write-only) | the game repo's `.env` and the backend's environment; the signed settings record's `backend` section (server only) | in code, in a payload, sent to a client |
+| Named API keys (`ttk_...`), including an MCP client's key, and the lookup key (`TYPETORCH_LOOKUP_TOKEN`) | the one tool that uses it (its secret store or environment) | in a game server, a client, or a shared chat |
+| Backend fleet key (`TYPETORCH_API_KEY` or `TYPETORCH_FLEET_KEY`, write-only) | the game repo's `.env` and the backend's environment; the signed settings record's `backend` section (server only) | in code, in a payload, sent to a client |
 | Basin R2 token (SQL reads) | your PC only | in the game's settings |
 | Erasure webhook secret (`ROBLOX_WEBHOOK_SECRET`), alert webhook URL, the backend's Open Cloud keys (`OPENCLOUD_API_KEY`, `OPENCLOUD_NOTIFY_KEY`), the notification signing key (`TYPETORCH_NOTIFY_KEY` or `notify-keys.json`) | the backend's environment and data folder (the webhook URL in `runtime-settings.json` when saved on the Settings page) | in git; a downloaded backup leaves the webhook URL and `notify-keys.json` out |
 | remote-claude pairing codes | your terminal and clipboard | in a commit (they expire after one use or 3 hours) |

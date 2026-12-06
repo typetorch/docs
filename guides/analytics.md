@@ -482,7 +482,7 @@ logs it in the audit log (`experiment.prepare`) and answers the exact command to
 typetorch experiment weights onboarding 3,1 --variants short,long
 ```
 
-Viewers see no controls, and the route answers them 403.
+Users with only the viewer role see no controls, and the route answers them 403.
 
 **Per server:** a share of servers runs a different build: a kernel A/B pin (`bun run typetorch pin <artifact>
 --branch prod --pct 10`, signed on prod; on dev branches also the dev menu's "Load a build" > Share of a branch). Events
@@ -576,7 +576,7 @@ the names with a summary and the default range. Run them in three ways:
 - `bun run report` in the backend repo: the main ones in your terminal ([below](#bun-run-report)).
 - **HTTP** (DuckDB server): `POST /v1/query/<name>` with `Authorization: Bearer <admin token>` and the body
   `{ "filters": { "from": "2026-09-01", "dev": "phone" }, "options": { "funnel": "onboarding" } }`. The answer is
-  `{ result, ms }`. The explorer's read-only viewers and named [API keys](api-keys.md) with the right scope can query too.
+  `{ result, ms }`. Users with the viewer role and named [API keys](api-keys.md) with the right scope can query too.
 - **Code**, on either backend (a `.ts` file in a folder with `@typetorch/backend` installed, run with `bun`):
 
   ```ts

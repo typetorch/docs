@@ -23,16 +23,23 @@ Contents: [Sign in and roles](#sign-in-and-roles) · [Pages](#pages) · [The fil
 
 ## Sign in and roles
 
+Access comes from **roles**: users have roles, API keys have roles, and each role gives a set of permissions
+([Keys, roles and users](backend-operations.md#keys-roles-and-users)).
+
 | Who | Role | How they sign in |
 |---|---|---|
-| **Owners** (the access list in the game's [signed settings](settings.md), sent by the CLI on every settings write) | admin | Sign in with Roblox (the backend's own OAuth app), Sign in with typetorch.dev, or the admin token |
-| **Viewers** (Roblox UserIds in `TYPETORCH_WEB_VIEWERS`, or on the Settings page) | web (read-only) | Sign in with Roblox or typetorch.dev; there is no token for this role |
+| **Owners** (the game's [signed settings](settings.md) list; the CLI's owner sync makes each one a user with the admin role) | admin | Sign in with Roblox (the backend's own OAuth app), Sign in with typetorch.dev, or the admin key |
+| **Users** added on the Access tab, Users (or `typetorch users add`) | the roles given there | Sign in with Roblox or typetorch.dev |
+| **A key** whose roles give `explorer:read` (viewer, analyst, admin) | the key's roles | paste it into the token login |
 
-- The **web** role sees the game's data (queries, SQL, errors, fleet lists, server pages) but never the server's own
-  configuration, and every write answers 403. Its sessions show **read-only** next to the name. The pages marked
-  *owners* below are hidden from it.
+- A user or key with only the `viewer` role sees the game's data (queries, SQL, errors, fleet lists, server pages) but
+  never the server's own configuration, and every write answers 403. Its sessions show **read-only** next to the name.
+  The pages marked *admin* below need more than `viewer` holds and are hidden from it. The page reads the caller's
+  `permissions` (`GET /v1/auth/me`) to decide what to show; the backend checks every request anyway.
 - A session lasts 3 days from sign-in (`TYPETORCH_SESSION_MAX_DAYS`) and survives backend deploys.
-- `TYPETORCH_TOKEN_LOGIN=off` hides the admin-token login in the browser (the CLI's Bearer token still works).
+- `TYPETORCH_TOKEN_LOGIN=off` hides the token login in the browser and ends the sessions it made (the CLI's Bearer
+  keys still work).
+- **Settings** has tabs: General (runtime settings), Access (Keys, Roles, Users, Devices) and Audit.
 - Details: [Security model](security.md), [API keys](api-keys.md), and the backend README's
   [Security](https://github.com/typetorch/backend#security).
 
@@ -92,7 +99,7 @@ or *own controls* leave it out and have their own controls instead.
 
 | Page | What it shows |
 |---|---|
-| Settings | the runtime settings: alerts and backend alert rules, access (viewers, allow list, token login), rate limits, retention, API keys, notifications; Send test alert, backups and disk, recent changes ([Running the backend](backend-operations.md)) |
+| Settings | the runtime settings: alerts and backend alert rules, access (allow list, token login), rate limits, retention, API keys, notifications; Send test alert, backups and disk, recent changes ([Running the backend](backend-operations.md)) |
 | Backend stats | the backend process itself: requests, queries and inserts per second, latency, memory, CPU, event loop lag, per route group |
 | Audit log | every state-changing admin action, filtered by actor, action and outcome |
 
@@ -152,7 +159,7 @@ On the Query page's SQL tab:
 - Pick a saved query to load and run it (`?saved=<id>`, a shareable link).
 - Owners name and save it, choose a table, bar or line chart (the first column is the axis, up to four number columns
   the series), **Pin to Overview** (its own range, not the filter bar's), and delete it (for everyone).
-- Viewers list and run them. Saving never runs the query; each run is a normal `POST /v1/sql` with every check.
+- Users with the viewer role list and run them. Saving never runs the query; each run is a normal `POST /v1/sql` with every check.
 - At most 200 queries and 12 pinned; the SQL of each at most 32 KB. Routes: `GET /v1/saved-queries`, `POST`, `PATCH /<id>`, `DELETE /<id>`
   (owners).
 

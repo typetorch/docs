@@ -62,7 +62,7 @@ at the backend. The steps below do the same by hand.
 
    It writes `backend` = `{ url, key }` (the game key) into the game's [signed settings record](settings.md), with the
    `fleet` and `analytics` sections that kernels before 0.4 read derived from it, and `"backend": { "url": ... }` into
-   `typetorch.json`, then pings the servers and sends the owner list to the backend. It needs both prod signing keys (the record
+   `typetorch.json`, then pings the servers and syncs the owners to the backend (they get the admin role there as users). It needs both prod signing keys (the record
    is signed; servers refuse one that doesn't verify) and kernel 0.3.8+. `--dry-run` shows what it would write;
    `bun run typetorch settings status` shows the record (the token hidden). Before it signs anything it
    [checks](settings.md#checked-before-it-is-signed) the address (https, `GET /healthz` within 5 s) and the game key (not
@@ -75,7 +75,7 @@ at the backend. The steps below do the same by hand.
   sets it up and registers it as a login task). The explorer is then `http://localhost:8787`.
 - **Sign in with typetorch.dev:** a backend with a public https URL can let owners sign in through
   [dash.typetorch.dev](https://dash.typetorch.dev) instead of a Roblox OAuth app per game. Owners get admin only
-  on a trusted browser (by default; the backend's `TYPETORCH_CENTRAL_LOGIN_UNBLESSED` decides):
+  on a trusted browser (by default they are read-only elsewhere: the backend's `TYPETORCH_CENTRAL_LOGIN_UNBLESSED` decides):
   `bun run typetorch backend bless` signs a one-time link with your main prod key and opens it in the browser to trust.
   Details: the [backend README](https://github.com/typetorch/backend#sign-in-with-typetorchdev).
 
