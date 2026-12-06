@@ -1,7 +1,7 @@
 # API keys
 
 Every machine that talks to the [backend](https://github.com/typetorch/backend) uses an **API key** with one or more
-**roles**, and the roles give it **permissions**. A tool gets exactly the access it needs and never holds the admin
+**roles**, and the roles give it **permissions**. A tool gets exactly the access it needs and never holds an admin
 key. Typical case: a Discord support bot that looks up one player's anticheat rows by UserId. It gets a key with the
 `support` role, which can read that and nothing else. The roles, the permissions and the users (people who sign in
 with Roblox) are in [Running the backend: keys, roles and users](backend-operations.md#keys-roles-and-users).
@@ -9,8 +9,8 @@ with Roblox) are in [Running the backend: keys, roles and users](backend-operati
 - A key looks like `ttk_<id>_<secret>`. The `id` (10 characters of `0-9 a-z`) is public: lists and the audit log show
   it. The secret is shown **once**, when the key is made; the backend keeps only a SHA-256 hash of the whole key.
 - A key is a bearer token: `Authorization: Bearer ttk_...`. A key whose roles give `explorer:read` (viewer, analyst,
-  admin) can also be pasted into the explorer's token login; the session ends when the key is revoked. A fleet-only key
-  can't sign in.
+  admin) can also sign in to the explorer and the [mobile app](mobile-app.md#sign-in-to-a-backend); the session ends when
+  the key is revoked. A fleet-only key can't sign in.
 - Each key has a name (`a-z 0-9 . _ -`, 1-48 characters, unique among active keys), one or more roles, and an optional
   expiry (1 to 3650 days). An expired or revoked key answers 401, like an unknown one.
 - A backend keeps at most 1,000 keys, revoked ones included (a create past that answers 409).
@@ -19,33 +19,25 @@ with Roblox) are in [Running the backend: keys, roles and users](backend-operati
 
 | Role | For |
 |---|---|
-| `fleet` | what game servers do (the fleet key's job) |
+| `fleet` | game servers: sends data, reads nothing. `typetorch backend setup` makes this key for you |
 | `lookup` | resolving pids and UserIds (`identity:resolve` only) |
 | `support` | support tools: one player's allowed rows and summary |
 | `viewer` | read-only tools: the explorer's data, SQL, the MCP server |
 | `analyst` | notebooks, dashboards and agents: what a viewer reads, plus pid <-> UserId |
-| `admin` | everything the admin key can do, except the routes below |
+| `admin` | everything: your CLI |
 | a custom role | any set of permissions ([Roles](backend-operations.md#roles)) |
-
-A key in the `admin` role can't use four things. They take the backend's env admin key (`TYPETORCH_ADMIN_TOKEN`) only,
-and a named key gets `403`:
-
-- the owner sync (`PUT /v1/access`) and the trust-link signing keys (`PUT /v1/access/keys`),
-- the **export API** (`/v1/admin/export/*`), which a new server reads from the old one,
-- starting or steering a **migration** (`POST /v1/admin/migrate`, `typetorch backend migrate`): see
-  [Move to another server](emergency-scale-ups.md#3-move-to-another-server).
 
 A request without the permission answers `403 { "error": "forbidden", "need": "<permission>" }`, for example
 `need: "sensitive:read"`. What each permission opens: [Permissions](backend-operations.md#permissions).
 
 ## The CLI
 
-From the game folder, with `TYPETORCH_ADMIN_TOKEN` in its `.env` and `backend.url` in `typetorch.json`.
+From the game folder, with an admin API key in its `.env` (`TYPETORCH_ADMIN_TOKEN`) and `backend.url` in `typetorch.json`.
 
 ```sh
 bun run typetorch apikeys create standard-bot --role support --expires 365d
 bun run typetorch apikeys create claude-mcp --role viewer --expires 90d
-bun run typetorch apikeys list            # id, name, roles, permissions, expires, last used, built-in / revoked
+bun run typetorch apikeys list            # id, name, roles, permissions, expires, last used, revoked
 bun run typetorch apikeys revoke a1b2c3d4e5
 bun run typetorch roles list              # the roles and their permissions
 bun run typetorch users list              # Roblox users, their roles and source
@@ -58,8 +50,10 @@ bun run typetorch users list              # Roblox users, their roles and source
 - `--expires` takes days or years: `90d`, `365d`, `1y` (1 to 3650 days). Without it the key never expires.
 - The CLI never writes the key to disk or a log, and hides it in its own error messages.
 - `revoke` takes the id (from `list`), never the key itself. A revoked key fails at once.
-- The explorer's Settings page has the same under **Access**, **Keys** (create with roles, shown once, revoke).
-- `typetorch keys` is the [prod signing key](prod-signing.md) commands (`keys init`, `rotate`, `resign`), not API keys.
+- The explorer's Settings page has the same under **Access**, **API keys** (create with roles, shown once, revoke).
+- `typetorch keys init`, `rotate` and `resign` are for the [prod signing keys](prod-signing.md), not API keys.
+- Rotating the fleet or admin key, and getting back in without one:
+  [Rotate a key](backend-operations.md#rotate-a-key), [Locked out](backend-operations.md#locked-out).
 
 ### Over HTTP
 
@@ -68,25 +62,19 @@ The same over HTTP (permission `access:manage`):
 | Request | Answer |
 |---|---|
 | `POST /v1/admin/keys` `{ name, roles, expiresDays? }` (a single `role` string is still accepted) | `201` with `key` only here, once |
-| `GET /v1/admin/keys` (`?all=1`: revoked too) | `{ keys: [{ id, name, roles, permissions, role, scopes, createdAt, createdBy, expiresAt, lastUsedAt, revokedAt, builtIn, about? }] }`, never a hash or secret |
+| `GET /v1/admin/keys` (`?all=1`: revoked too) | `{ keys: [{ id, name, roles, permissions, role, scopes, createdAt, createdBy, expiresAt, lastUsedAt, revokedAt, origin?, about? }] }`, never a hash or secret |
 | `PATCH /v1/admin/keys/{id}` `{ roles }` | changes its roles |
-| `DELETE /v1/admin/keys/{id}` | `{ ok: true, id, revokedAt }`; a built-in id answers 400 |
+| `DELETE /v1/admin/keys/{id}` | `{ ok: true, id, revokedAt }` |
 
-You can only give a key permissions you hold yourself, and you can't revoke or edit the key you call with.
+You can only give a key permissions you hold yourself, and you can't revoke or edit the key you call with. The last key or
+user with `access:manage` can't be removed (409).
 
-## Built-in keys: the env tokens
+## Keys from the environment
 
-The tokens in the backend's environment keep working unchanged, and the key list shows them as built-in keys:
-
-| Id | Variable | Role |
-|---|---|---|
-| `env:admin` | `TYPETORCH_ADMIN_TOKEN` (the admin key) | `admin` |
-| `env:fleet` | `TYPETORCH_API_KEY`, or its newer name `TYPETORCH_FLEET_KEY` (the fleet key) | `fleet` |
-| `env:fleet-previous` | `TYPETORCH_API_KEY_PREVIOUS` / `TYPETORCH_FLEET_KEY_PREVIOUS` (during a rotation) | `fleet` |
-| `env:lookup` | `TYPETORCH_LOOKUP_TOKEN` | `lookup` |
-
-They can't be revoked through the API or the CLI: to retire one, change the variable in the backend's environment and
-restart it ([Running the backend: environment](backend-operations.md#environment)).
+`TYPETORCH_ADMIN_TOKEN`, `TYPETORCH_API_KEY` (and `_PREVIOUS`) and `TYPETORCH_LOOKUP_TOKEN` on the backend are saved as
+ordinary API keys when it starts: "admin (from env)", "fleet (from env)" and so on. You can revoke them like any other,
+and a revoked value never works again. Details:
+[Which key is which](backend-operations.md#which-key-is-which).
 
 ## Per-player endpoints
 
@@ -164,16 +152,17 @@ or `TYPETORCH_PLAYERS_SUPPORT_EVENTS`, comma separated; at most 64 names; defaul
 | any other name | rows of that name of any kind but `session`, `fleet` and `feedback` |
 
 Asking for any other name answers `403 { "error": "event_not_allowed", "name": "<name>" }`. A caller with
-`explorer:read` (a viewer, analyst or admin key, a signed-in user, the admin key) isn't limited by it.
+`explorer:read` (a viewer, analyst or admin key, a signed-in user) isn't limited by it.
 
 Name your game's support-relevant [analytics](analytics.md) events to match, or add them to the list.
 
 ## Rate limit
 
-Every named key (`ttk_...`) has its own token bucket: `keys.ratePerMinute` requests a minute (runtime setting or
+Every key has its own token bucket: `keys.ratePerMinute` requests a minute (runtime setting or
 `TYPETORCH_KEYS_RATE_PER_MINUTE`, default 120). Over it the backend answers `429 { "error": "rate_limited" }` with
 `Retry-After` (seconds); wait that long. A key in the `fleet` role isn't limited by it: it keeps the ingest limits game
-servers have always had. The built-in env tokens keep their own checks.
+servers have always had. Keys saved from the
+environment aren't limited by it either.
 
 ## Audit
 

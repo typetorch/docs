@@ -136,15 +136,16 @@ get an allowlisted environment without any key. Keys are never printed.
 | `OPENCLOUD_ASSETS_KEY` | payload uploads and moderation (`deploy`, `upload`); the cloud test (`test --cloud`, the prod gate); hot assets (`assets sync`, `assets status`); doctor's place check | `asset:read` (also on the place), `asset:write`; `universe.place.luau-execution-session:read` + `:write` for the cloud test, hot assets and doctor |
 | `OPENCLOUD_DEPLOY_KEY` | deploy messages and the shared seq (`deploy`, `rollback`, `promote`, `keys resign`); the signed settings record (`settings`, `access push`, `backend setup`, `keys rotate` / `resign`) | `universe-messaging-service:publish`; `universe-datastores.objects:read` (+ `:create` and `:update` to claim seqs, store the durable head and write the settings; see "The shared seq", "The durable head" and "Settings"). No `universe:write` / `universe:read`: nothing is kept in ConfigService since CLI 0.8 / kernel 0.3.8 |
 | `OPENCLOUD_PLACE_KEY` | `kernel deploy`, `kernel restore` (manual only) | `universe.place.luau-execution-session:read` + `:write` (the default luau engine: Luau Execution tasks patch and save the place) and `asset:read` (place versions); `universe.place:write` only to publish files (`--place-file`, `kernel restore <file>`, `--replace-place`). **Roblox has no API-key route for downloading place files**: Asset Delivery needs `legacy-asset:manage`, which can't be granted to API keys, and `universe.place:read` shipped but only covers the place version history (`/place-version-history-api/v1/{placeId}/history`, `/contributors`; a key limited to one experience even gets 403 "Scope must be configured to allow all resources" there) |
-| `OPENCLOUD_API_KEY` (alias `ROBLOX_API_KEY`) | any job without its own key | all of the above |
-| `TYPETORCH_API_KEY` | the TypeTorch backend's **game key** (write-only): `backend setup` checks it and writes it into the settings record (game servers post heartbeats, events and errors with it); the CLI posts alerts and chart marks with it. **Since CLI 0.9 never a Roblox key**: an old value that still looks like one (the same as an Open Cloud variable, or the CLI 0.8 layout next to `TYPETORCH_FLEET_INGEST_TOKEN`) is refused with the rename to do | - |
-| `TYPETORCH_ADMIN_TOKEN` | the backend's **admin token**: `servers`, `report`, `alerts`, `--wait`, the owner sync (`PUT /v1/access`), `notify`, `experiment list`, `keys create` / `list` / `revoke` (and `apikeys`, `roles`, `users`), `backend migrate`; never goes into the record | - |
+| `OPENCLOUD_API_KEY` | any job without its own key | all of the above |
+| `TYPETORCH_API_KEY` | the backend's **fleet API key** (write-only: game servers send data with it; role `fleet` on the backend). You don't make it: `backend setup` creates it with the admin API key (named `fleet.u<universeId>.<time>`), writes it into the settings record (game servers post heartbeats, events and errors with it) and saves it here; the CLI posts alerts and chart marks with it. Set by hand only for a backend too old for API keys. `backend setup --new-key` rotates it (see "Fleet"). **Since CLI 0.9 never a Roblox key**: a value that is the same as an Open Cloud variable is refused | - |
+| `TYPETORCH_ADMIN_TOKEN` | the backend's **admin API key** (your CLI; role `admin` on the backend). On the server the same variable is the first-start / recovery admin key; `typetorch init` generates it. Used for `servers`, `report`, `alerts`, `--wait`, `backend setup` (it creates the fleet API key and adds typetorch.json's owners as users), `notify`, `experiment list`, `apikeys`, `roles`, `users`, `backend migrate`; never goes into the record, and never into an MCP server or agent (give those an API key with the `viewer` role) | - |
 | `BASIN_SEND_TOKEN` | (CLI 0.19) the Cloudflare API token that may send to the Basin streams: `backend setup --analytics basin` signs it into the record's `analytics` sink (game servers post with it); `backend migrate --to-basin` hands it to the backend's job | Pipelines Send |
-| `TYPETORCH_OLD_ADMIN_TOKEN` | (CLI 0.19) the OLD server's admin token for `backend migrate --from` (with the old keys reused, the same value as `TYPETORCH_ADMIN_TOKEN`); sent only to the new server, which stores it encrypted | - |
+| `TYPETORCH_OLD_ADMIN_TOKEN` | (CLI 0.19) the OLD server's admin API key for `backend migrate --from` (with the old keys reused, the same value as `TYPETORCH_ADMIN_TOKEN`); sent only to the new server, which stores it encrypted | - |
 | `BASIN_SQL_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`, `BASIN_BUCKET`, `BASIN_NAMESPACE` (default `typetorch`) | (CLI 0.19) `backend migrate --from-basin`: what the backend reads Basin's Iceberg tables in R2 with (the names the backend's Basin store uses); only the token is a secret | R2 Data Catalog read |
 
-Old names, still read (through 0.19.0) with a warning naming the new one: `TYPETORCH_FLEET_TOKEN` (= `TYPETORCH_ADMIN_TOKEN`),
-`TYPETORCH_FLEET_INGEST_TOKEN` (= `TYPETORCH_API_KEY`).
+Removed names (CLI 0.20; read until then): `ROBLOX_API_KEY` (use `OPENCLOUD_API_KEY`), `TYPETORCH_FLEET_KEY` and
+`TYPETORCH_FLEET_INGEST_TOKEN` (use `TYPETORCH_API_KEY`), `TYPETORCH_FLEET_TOKEN` (use `TYPETORCH_ADMIN_TOKEN`). One that
+is set without its new name fails the command that needs it, naming the variable to use; `doctor` lists them.
 
 Other settings: `TYPETORCH_STATE_DIR` (where the logs live, default `.typetorch/`), `TYPETORCH_PROPOSED_BY`, `TYPETORCH_ROJO` / `TYPETORCH_LUNE` (tool paths), `TYPETORCH_BUILD_CACHE=0` (turns the build cache off), `TYPETORCH_COMPILER=goblox|rbxtsc` (the compiler; see "Compiler"), `TYPETORCH_DARKLUA` (darklua's path for the
 production pack; real environment only), `TYPETORCH_DEBUG=1` (= `--verbose`), `TYPETORCH_UPDATE_CHECK=off` (no daily
@@ -233,6 +234,7 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch branch rm <branch>` | removes a dev branch's head from the DataStore heads (y/N or `--yes`; `--dry-run`). Refuses the default and prod-channel branches, a branch live servers run (the fleet API; without it only with `--force`), and a head that changed meanwhile. Servers' MemoryStore copy keeps it until it expires (up to 45 days) |
 | `typetorch settings status` / `get [field\|game.<key>]` / `set game.<key> <json\|->` / `unset <field>` / `push` | the signed settings record (see "Settings"); `push` writes `defaultBranch`, `channels` and dev access from typetorch.json. `--dry-run`, `--force`, `--no-ping` |
 | `typetorch experiment list` / `weights <name> <w1,w2,...>` / `settle <name> <variant>` / `stop <name>` / `resume <name>` / `clear <name>` / `force <name> <player> <variant>` / `unforce <name> <player>` | live analytics experiment overrides in the signed settings record, no deploy (see "Experiments"). `--variants a,b`, `--dry-run`, `--force`, `--no-ping` |
+| `typetorch analytics extended show` / `set <dial> <value> [<dial> <value> ...]` / `unset <dial>... \| all` | the extended recording's dials (`analytics.extended`: `seconds`, `hz`, `entMax`, `streams.ui`, ...) in the signed settings record, no deploy (see "Extended recording"). `--dry-run`, `--force`, `--no-ping` |
 | `typetorch notify push [--dry-run]` / `status` / `templates` / `templates set <kind> <message_id>` / `test <userId> <kind> [--param k=v]... [--data x]` / `send <userId> <template> [--param k=v]... [--data x]` / `key rotate [--dry-run] [--no-ping]` / `key rotate --backend-only` / `pause [<kind>]` / `resume [<kind>]` | experience notifications on the backend, with `TYPETORCH_ADMIN_TOKEN` (see "Notifications"): push typetorch.json `notifications`, the backend's state (halted kinds stand out), the template texts to make by hand in the Creator Dashboard (and writing their ids back), a test or one-off send, a new launch-data signing key (the settings record's `backend.notify.keys` first, then the backend), and the runtime setting `notify.enabled` (or one kind's) |
 | `typetorch access push [--dry-run]` / `access status` | typetorch.json `members`, `revoked`, `devBadgeId` into the settings record's `access` / compare it with typetorch.json |
 | `typetorch kernel deploy [--dry-run] [--yes] [--install] [--base published\|latest\|<n>] [--engine luau\|splice\|lune] [--place-file <file>] [--timeout <s>] [--kernel <dir>] [--no-backup] [--loadstring]` | patch the kernel (and the backup build) into the live place (check, y/N, save, verify); no download: Luau Execution tasks do it (the luau engine), or `--place-file` patches a Studio copy (splice); `--replace-place --yes` for the template/test place only; see below |
@@ -244,14 +246,15 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch test [--cloud] [<artifact>] [--branch] [--seconds <n>] [--no-swap]` | the cloud test on its own (see "Cloud test") |
 | `typetorch servers [--branch] [--watch]` | live servers from the fleet API (see "Fleet") |
 | `typetorch alerts [--follow] [--level] [--since <min>]` | the fleet's alerts (see "Fleet") |
-| `typetorch backend setup [--url <url>] [--analytics basin\|duckdb] [--events <url> --recordings <url>] [--ingest <url>\|none] [--flush-seconds <s>] [--record-share <0-1>] [--dry-run] [--force] [--no-ping]` | point game servers at the TypeTorch backend: checks, then the record's `backend` section (and the old `fleet`/`analytics` from it), ping, owner list, typetorch.json `backend.url` (see "Fleet"). CLI 0.19: `--analytics basin` sends analytics to Basin's streams (`BASIN_SEND_TOKEN`; the backend keeps the fleet API and may run fleet-only), `--analytics duckdb` back to the backend; without the flag the record's sink is kept. `--ingest` sets / removes separate ingest servers (`backend.ingest`), kept without the flag (see "Moving the backend") |
+| `typetorch backend setup [--url <url>] [--analytics basin\|duckdb] [--events <url> --recordings <url>] [--ingest <url>\|none] [--flush-seconds <s>] [--record-share <0-1>] [--new-key] [--dry-run] [--force] [--no-ping]` | point game servers at the TypeTorch backend: the fleet API key (the record's while it works there, else `TYPETORCH_API_KEY`, else a new one it creates; saved in `.env` when that has none; `--new-key` rotates it), checks, then the record's `backend` section (and the old `fleet`/`analytics` from it), ping, typetorch.json's owners added once as backend users with the admin role, typetorch.json `backend.url` (see "Fleet"). Running it again adds nothing new. CLI 0.19: `--analytics basin` sends analytics to Basin's streams (`BASIN_SEND_TOKEN`; the backend keeps the fleet API and may run fleet-only), `--analytics duckdb` back to the backend; without the flag the record's sink is kept. `--ingest` sets / removes separate ingest servers (`backend.ingest`), kept without the flag (see "Moving the backend") |
 | `typetorch backend migrate --from <url>\|--from-basin\|--to-basin [--events <url> --recordings <url>] [--rows-per-second <n>] [--force]` / `status [--json] [--watch]` / `pause` / `resume` / `cancel` / `resolve <page> resend\|skip` | (CLI 0.19) moves history page by page through the servers' APIs, never files: starts and follows the migration job on the typetorch.json `backend.url` server with `TYPETORCH_ADMIN_TOKEN` (see "Moving the backend") |
-| `typetorch backend run [--backend-dir <checkout>] [--port <n>] [--cloudflared <path>]` | the backend on this PC behind a Cloudflare quick tunnel (no account): starts the backend checkout's server (default port 8787) with the two backend keys, opens the tunnel and runs `backend setup --url <tunnel>` each time the tunnel's address changes; restarts either when it drops. `init` sets it up (`.typetorch/backend.json`) and registers it as a login task; the current address is in `.typetorch/backend-run.json` |
-| `typetorch backend bless [--url <url>] [--no-open]` | trusts one browser for admin when you sign in with typetorch.dev: sends the public signing keys to the backend, signs its one-time challenge with the main prod key (it never leaves this PC) and opens the single-use link (5 minutes) |
+| `typetorch backend run [--backend-dir <checkout>] [--port <n>] [--cloudflared <path>]` | the backend on this PC behind a Cloudflare quick tunnel (no account): starts the backend checkout's server (default port 8787) with `TYPETORCH_ADMIN_TOKEN` (and `TYPETORCH_API_KEY` when set: an older backend needs it to start), opens the tunnel and runs `backend setup --url <tunnel>` each time the tunnel's address changes; restarts either when it drops. `init` sets it up (`.typetorch/backend.json`) and registers it as a login task; the current address is in `.typetorch/backend-run.json` |
+| `typetorch backend bless` | removed (2026-12-06): prints one line. Who may do what on the backend is users, roles and API keys only: sign in with Roblox (`typetorch users` lists who may) or use an API key |
 | `typetorch report <seq\|artifact\|latest> [--branch]` | what the servers did with one deploy; exits 1 when one failed or rolled back (see "Fleet") |
 | `typetorch keys init [--key-file]` / `keys init --fallback [--force] [--yes]` / `keys rotate [--yes]` / `keys resign` | the signing keys: see "Signing prod deploys" |
-| `typetorch keys create --name <name> --role <game\|lookup\|support\|analyst\|admin> [--expires 365d\|90d\|1y]` / `keys list [--all]` / `keys revoke <id>` | (CLI 0.19.0) named API keys with roles on the backend (plans/31), with `TYPETORCH_ADMIN_TOKEN`: for tools that must not hold the admin token (a support bot reading one player's rows). `create` prints the key `ttk_<id>_<secret>` ONCE (`--json`: in `key`) and never writes it anywhere; `list` shows id, name, role, scopes, expiry, last use, built-in / revoked; `revoke` ends one at once (built-in `env:*` keys, the env tokens, are rotated in the backend's environment instead). The backend now puts keys in groups; a role maps to the group of the same name (`game` = `fleet`) |
-| `typetorch apikeys create <name> --role <role>[,<role>] [--expires 365d]` / `apikeys list` / `apikeys revoke <id>`, `typetorch roles list`, `typetorch users list\|add\|remove` | (newer CLI) API keys with roles, the roles and their permissions, and the Roblox users, with `TYPETORCH_ADMIN_TOKEN`. See [Keys, roles and users](../guides/backend-operations.md#keys-roles-and-users) |
+| `typetorch apikeys create <name> --role <role>[,<role>...] [--expires-days <1-3650>]` / `apikeys list [--all]` / `apikeys edit <id> --role <role>[,...]` / `apikeys revoke <id>` (also `typetorch keys create` / `list` / `edit` / `revoke`) | named API keys on the backend, each with one or more roles, with `TYPETORCH_ADMIN_TOKEN` (the backend checks `access:manage`): for tools that must not hold the admin key (a support bot reading one player's rows; an MCP server or LLM agent gets an API key with the `viewer` role). Built-in roles: `fleet` (send game data) and `admin` (everything), both fixed; `viewer` (read the explorer, run SQL), `analyst`, `support`, `lookup`, which can be edited; custom ones from `typetorch roles`. `game` (the older name) is `fleet`; the CLI 0.19 form `keys create --name <name> --role <role> --expires 90d` still works. `create` prints the key `ttk_<id>_<secret>` ONCE (`--json`: in `key`) and never writes it anywhere; `list` shows id, name, roles, expiry, last use, built-in / revoked, and the keys the server got from its environment (an older backend shows them as built-in `env:*` keys) in plain words; `edit` replaces a key's roles (the key string stays); `revoke` ends one at once (an older backend's built-in `env:*` keys are changed in its environment instead). The game servers' fleet key is rotated with `backend setup --new-key`. An older backend (no roles yet, it answers 404 on `/v1/admin/roles`) takes one of `fleet`, `lookup`, `support`, `analyst`, `admin` per key and can't change a key's roles: the CLI says so (no key is made) |
+| `typetorch roles list` / `roles create <name> --permissions <perm>[,...] [--description <text>]` / `roles edit <name> [--permissions ...] [--description ...]` / `roles delete <name>` | the backend's roles (a role = a set of permissions), with `TYPETORCH_ADMIN_TOKEN`: `list` shows every role (built-in: `admin` and `fleet` fixed, the others editable), its permissions and how many keys and users have it, then every permission in words; custom roles are created, edited (permissions replaced) and deleted (only when no key or user has them). Nobody can give permissions they don't hold: the backend's reason is shown |
+| `typetorch users list` / `users add <UserId\|username> --role <role>[,...] [--note <text>]` / `users edit <UserId\|username> [--role ...] [--note ...]` / `users remove <UserId\|username>` | Roblox users who may Sign in with Roblox on the backend (explorer, app) and their roles, with `TYPETORCH_ADMIN_TOKEN`. A username is looked up on the backend (`GET /v1/identity?name=`), which only knows players who joined the game: pass the UserId for anyone else. `list` shows each user's source: `explorer` (added there, here or by `backend setup`, which adds typetorch.json's owners once with the admin role), `cli` (given the admin role by an older CLI's owner sync), `migrated`. Removing a user ends their sessions at once. An older backend (no users yet) is named as such |
 | `typetorch pin <artifact> --branch <b> (--servers <ids> \| --pct <1-99>)` / `pin --unpin --branch <b> (--servers <ids> \| --all)` | A/B experiment pins, signed on prod-channel branches; `--by`, `--dry-run` |
 | `typetorch reject <id> [--reason]` / `typetorch proposals [--all]` | drop a proposal / list them |
 | `typetorch assets sync [--dry-run] [--deploy <branch>] [--place-version <n> \| --studio-export <file>]` | hot assets: export the instances marked `TypeTorchAsset` from the place's latest published version (or the Studio plugin's export), upload new and changed ones, write `typetorch.assets.lock.json`; see "Hot assets" |
@@ -261,7 +264,7 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch serve [--detach] [--project <file>] [--port <n>] [--no-watch] [--no-live] [--with <scripts>] [--dev-branch <b>]` | the Studio dev loop in one process: rbxtsc -w, `rojo serve`, the game's `live` script (on by default when package.json has one; `--no-live` off), extra package.json scripts, and the control API the TypeTorch Studio plugin attaches to by itself; `--dev-branch`: where the plugin's "Publish to dev" deploys hot assets (default `dev`); see "Studio: typetorch serve" |
 | `typetorch serve --remote [--remote-port <n>] [--url <your tunnel> \| --no-tunnel]` | also lets a Studio on another machine in: a gateway on `127.0.0.1:34890` behind an automatic Cloudflare quick tunnel (cloudflared installed if missing), and one pairing link to send; see "A Studio on another machine" |
 | `typetorch serve --claude [--claude-users <ids>]` | also runs remote-claude for the plugin's Claude tab; `--claude-users` defaults to the owners in typetorch.json (remembered once given); see "Claude in Studio" |
-| `typetorch serve pair [--url <tunnel URL>]` / `devices` / `unpair (--name <device> \| --all)` | another one-time pairing link (15 min) / the paired devices / revoke them |
+| `typetorch serve pair [--url <tunnel URL>] [--claude-user <id or username>]` / `devices` / `unpair (--name <device> \| --all)` | another one-time pairing link (15 min) / the paired devices / revoke them |
 | `typetorch serve status` / `stop` / `restart <watch\|rojo\|claude\|<script>>` / `logs [--studio] [--since <seq>] [--limit <n>] [--follow]` | the running server's children, attached Studios, sync state, compile errors and pairing link / stop it / restart one child / its log |
 | `typetorch studio status` / `reconnect [--anyway] [--target <id\|edit>]` / `play [--run]` / `stop` / `logs [--since <seq>] [--limit <n>] [--follow]` | drives the Studio the plugin attached: its sync state / resync from scratch / start / end a playtest / Studio's Output. `--timeout <s>`: how long to wait for Studio (default 20) |
 | `typetorch studio install-plugin [--from <dir>]` | builds the TypeTorch Studio plugin (the game's devDependency `@typetorch/studio-plugin`, or `--from` a checkout) with Rojo into Studio's plugins folder as `TypeTorchSync.rbxm` |
@@ -269,7 +272,7 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch mcp` | an MCP server on stdio with `serve` and `studio` as tools, for agents |
 | `typetorch migrate --from flamework [--dry-run] [--net compat\|native] [--report <file>] [--allow-dirty]` | the mechanical part of moving a Flamework 1.x game (see "Migrating from Flamework"); local only, no keys |
 | `typetorch update [<version>] [--check] [--yes]` | updates this CLI to the newest `@typetorch/cli` on npm (or `<version>`) the way it was installed: in the game's `package.json` with its package manager (bun, pnpm, yarn or npm, from the lockfile; a devDependency stays one), or globally (`npm i -g`, `bun add -g`, pnpm, yarn). Asks y/N first (`--yes` skips; without a terminal it prints the command). npx needs nothing (`npx @typetorch/cli@latest`); a git checkout gets the `git pull` to run. `--check` only shows the versions and the command. After any other command at a terminal, the CLI checks npm at most once a day (1.5 s timeout, cached in `~/.typetorch/update-check.json`) and, when a newer version is out, asks once whether to update now; after a no it reminds once a day. Never in CI, `--json` or non-interactive runs; `TYPETORCH_UPDATE_CHECK=off` turns it off |
-| `typetorch doctor [--show-ok]` | prints the **Config** section (every value the CLI reads and where it came from: typetorch.json, the game repo's `.env`, the environment, the settings record; secrets only as set / unset), then checks the runtime, bun, zstd, git, rojo 7.7.x, the compiler (goblox or rbxtsc and why; a warning when goblox is selected and the tsconfig lists a JS plugin other than `@typetorch/transformer`, which goblox ignores; with rbxtsc it suggests `bun add -d goblox`), roblox-ts, `typetorch.json`, the env file, each job's key, the approval policy, the state dir, the health window per channel and the auto-rollback threshold, the signing keys (key files vs typetorch.json, the key asset, the place; the place and the key asset's content through one Luau Execution task with the assets key; the same task warns when the place still holds `ServerStorage.TypeTorchDev`, the Studio local payload folder that live servers ignore), the backend (typetorch.json `backend.url` with your keys: url, `/healthz`, the game key's and the admin token's roles; the record's own backend section; a stale tunnel or a wrong key is a FAIL with the fix), the backend's owner list against the signed record, **live servers** (FAIL when the published place has the kernel, the default branch has no verified head in the DataStore heads or the kernel's BootstrapHeads, and the place has no backup build: kernel 0.3.6+ then moves every player out after 15 s and kicks after 3 bounces; the fix names the git branch mapped to the default branch and `kernel restore --version <n>`), **old game build** (warn when a roblox-ts build such as `ServerScriptService.TS` or `ReplicatedStorage.rbxts_include` runs next to the kernel), and probes each key's scopes with harmless calls. Only problems and info lines print; `--show-ok` lists the passed checks too (`--json` always has every check) |
+| `typetorch doctor [--show-ok]` | prints the **Config** section (every value the CLI reads and where it came from: typetorch.json, the game repo's `.env`, the environment, the settings record; secrets only as set / unset), then checks the runtime, bun, zstd, git, rojo 7.7.x, the compiler (goblox or rbxtsc and why; a warning when goblox is selected and the tsconfig lists a JS plugin other than `@typetorch/transformer`, which goblox ignores; with rbxtsc it suggests `bun add -d goblox`), roblox-ts, `typetorch.json`, the env file, each job's key, the approval policy, the state dir, the health window per channel and the auto-rollback threshold, the signing keys (key files vs typetorch.json, the key asset, the place; the place and the key asset's content through one Luau Execution task with the assets key; the same task warns when the place still holds `ServerStorage.TypeTorchDev`, the Studio local payload folder that live servers ignore), the backend (typetorch.json `backend.url` with your keys: url, `/healthz`, the fleet API key's and the admin API key's roles; the record's own backend section; a stale tunnel or a wrong key is a FAIL with the fix), whether typetorch.json's owners are backend users (else: run `backend setup`), **live servers** (FAIL when the published place has the kernel, the default branch has no verified head in the DataStore heads or the kernel's BootstrapHeads, and the place has no backup build: kernel 0.3.6+ then moves every player out after 15 s and kicks after 3 bounces; the fix names the git branch mapped to the default branch and `kernel restore --version <n>`), **old game build** (warn when a roblox-ts build such as `ServerScriptService.TS` or `ReplicatedStorage.rbxts_include` runs next to the kernel), and probes each key's scopes with harmless calls. Only problems and info lines print; `--show-ok` lists the passed checks too (`--json` always has every check) |
 
 Every command takes `--json` (one JSON document on stdout; human lines go to stderr), `--verbose`, `--config <path>`
 and `--env-file <path>` (`remote-claude` passes everything to the dev-server). Under Node, an `--env-file` naming a
@@ -441,7 +444,7 @@ Kernel 0.3.8 reads ONE signed record instead of ConfigService (CLI 0.8 removed t
 push` and every `universe:write` / `universe:read` use): the game's DataStore `TypeTorch`, key `settings`,
 `{ v: 1, seq, at, body, sig, sigF }`. `body` is JSON text with `defaultBranch`, `channels`, `access` (`members`,
 `revoked`, `devBadgeId`), `backend` (`{url, key, ingest?, analytics?, notify?}`; CLI 0.9; `ingest`: CLI 0.19, separate ingest servers' address, `backend setup --ingest`; `analytics` = `{flushSeconds?, recordShare?,
-experiments?}`, plus dials no CLI command writes yet that the framework reads (`techEvery`, `recordSeconds`, `positions`,
+experiments?, extended?}` (`extended`: `typetorch analytics extended`), plus dials no CLI command writes yet that the framework reads (`techEvery`, `recordSeconds`, `positions`,
 `joinData`, `joinLaunchPrefix`) and `backend setup` keeps; `notify` = `{keys: {current, previous?, since}}`, the launch-data HMAC keys from `typetorch notify key
 rotate`, masked wherever shown and kept by `backend setup`), the old `fleet` (`{url, token}`) and `analytics` (the sink settings) derived from it for kernels before 0.4 (or, with `backend setup --analytics basin`, the Basin sink `{backend: "basin", events, recordings, token, ...dials}`, which every framework reads) and `game` (the game's live values,
 `TypeTorch.liveConfig`); at most 32 KB, `game` at most 16 KB. `sig` and `sigF` are Ed25519 by the main and the fallback
@@ -453,9 +456,8 @@ one your keys didn't sign (`--force` replaces it and drops its fields: they're n
 raises `seq`, signs with both keys and writes it with `matchVersion` (or `exclusiveCreate`), starting over when
 another machine wrote in between. Then a ping on `TypeTorch/deploy`, `{"k":"settings","s":<seq>}`, makes 0.3.8 servers
 read it within seconds (`--no-ping`: within about a minute). All of them need both key files (else "run `typetorch keys
-init`"). `settings status` and `get` print no token. **After every write** the record's owners go to the backend
-(`PUT /v1/access {seq, owners}` with `TYPETORCH_ADMIN_TOKEN`; each owner gets the `admin` role as a user there): a backend that
-is down, refuses, or holds a newer seq is a warning, never a failed write; `typetorch access push` sends them again. Servers verify by the same strict rule as prod deploys and refuse an older seq, so game code (which
+init`"). `settings status` and `get` print no token. Nothing is sent to the backend after a write: who may use the
+backend is its users and roles (`typetorch users`); `backend setup` adds typetorch.json's owners there once. Servers verify by the same strict rule as prod deploys and refuse an older seq, so game code (which
 can write DataStores) can't change it; it can only put back an older signed copy, which running servers refuse (a
 fresh write fixes it).
 
@@ -469,19 +471,20 @@ the same tests against the live record:
 |---|---|---|
 | `url` | parses; https (the kernel's Fleet module and Roblox servers only use https); no user info; the base address, not an endpoint path, and only the characters the kernel accepts | give the public https address |
 | `healthz` | `GET <base>/healthz` answers 200 `{"ok":true}` within 5 s; redirects are reported, not followed | a dead quick tunnel: start `bun run local` again; a stopped server; a wrong host |
-| `key` | `GET <base>/v1/auth/check` (no side effects) with `TYPETORCH_API_KEY` says role `game` (write-only) and that the fleet and analytics parts run (only fleet when analytics goes to Basin: a `TYPETORCH_PARTS=fleet` backend passes) | put the backend's API key in the game repo's `.env` |
-| `admin` | the same with `TYPETORCH_ADMIN_TOKEN` says role `admin` | put the backend's admin token in `.env` |
-| `ingest` | (with `backend.ingest`) `<ingest>/healthz`, and the game key says role `game` there | start the ingest servers, or `--ingest none` |
+| `key` | `GET <base>/v1/auth/check` (no side effects) with the fleet API key says role `game` (write-only; a backend with roles must report exactly the permission `ingest:write`: a key with any role that adds more is refused even with `--force`) and that the fleet and analytics parts run (only fleet when analytics goes to Basin: a `TYPETORCH_PARTS=fleet` backend passes) | run `backend setup` without `TYPETORCH_API_KEY` (it creates a fleet API key), or fix that variable |
+| `admin` | the same with `TYPETORCH_ADMIN_TOKEN` says role `admin` | put an admin API key of the backend in `.env` |
+| `ingest` | (with `backend.ingest`) `<ingest>/healthz`, and the fleet API key says role `game` there | start the ingest servers, or `--ingest none` |
 | `analytics` | (with a Basin sink) both stream URLs answer any HTTP status and don't refuse `BASIN_SEND_TOKEN` (401/403); Basin has no side-effect-free token check | copy the stream URLs from the Basin dashboard; a token with Pipelines Send |
 
 A failure prints each failing step with a `fix:` line in red, writes nothing (no record, no ping, no typetorch.json
 change) and exits 1; `--force` writes anyway and prints the failures as warnings, **except** when the value in the key's
-place is the admin token or anything else that isn't the game key (the same value for both, or role `admin`): that is
+place is the admin API key or anything else that isn't the fleet API key (the same value for both, or role `admin`): that is
 refused with `--force` too, because the record is readable by every server script (security review M2). `--dry-run`
 runs the checks too. Server text in messages has terminal escapes and control characters removed, and a redirect's
 `Location` is scrubbed of the key (L5). `doctor` lists `backend url / healthz / key / admin` for typetorch.json's
 `backend.url` with your keys, the record's own backend (or the old fleet / analytics sections of a CLI 0.8 record),
-and compares the backend's owners (`GET /v1/access`) with the signed record's owners.
+and compares the owners the backend last got (`GET /v1/access`; given the admin role as backend users) with the
+signed record's owners.
 
 #### Experiments
 
@@ -522,6 +525,43 @@ in the last 7 days (`--days`), through `POST /v1/sql` with `TYPETORCH_ADMIN_TOKE
 is written. `--dry-run` shows the override before and after and writes nothing. `settings status` lists the overrides
 and `settings get backend` shows them (the key stays hidden). Every change is logged to `experiments.jsonl` in the
 state dir.
+
+#### Extended recording
+
+The extended recording (framework 0.7.2+, plans/36: poses, entities, animations and the UI tree, codec tt-ext-1) has
+its dials in the record's `analytics.extended`. `typetorch analytics extended` changes them live, through the same
+signed flow as `typetorch experiment` (read, verify with your keys, change only these dials, sign with both keys at
+seq + 1, write, ping servers):
+
+```sh
+typetorch analytics extended show                          # each dial: the record's value or the default, and who gets it
+typetorch analytics extended set seconds 600 --dry-run     # before and after, nothing written
+typetorch analytics extended set seconds 600               # record 10 minutes after the first input (the most)
+typetorch analytics extended set hz 5 streams.ui off       # several at once
+typetorch analytics extended unset seconds                 # back to the default (300); `unset all` drops every dial
+```
+
+| Dial | Range | Default | What |
+|---|---|---|---|
+| `seconds` | 10-600 | 300 | seconds an extended session records after the first input (its tt-rec-1 stream runs as long) |
+| `maxPlaytime` | 0-86400 | 60 | eligible while total playtime at the join is under this many seconds |
+| `afkSeconds` | 5-600 | 30 | no input and no movement this long = AFK |
+| `hz` | 1-10 | 3.33 | pose / move / UI polls a second |
+| `entMax` | 0-255, whole | 24 | the most entities recorded at once, nearest first |
+| `entRadius` | 10-2000 | 150 | entities farther from the camera (studs) aren't recorded |
+| `uiBudgetMs` | 0.05-4 | 0.25 | UI poll time per frame, ms (phones and tablets: 0.6 of it) |
+| `uiKeyframeSeconds` | 10-600 | 60 | seconds between UI keyframes |
+| `dryRun` | true / false | false | build everything, send nothing, report the counts |
+| `streams.pose`, `streams.ent`, `streams.ui`, `streams.view` | true / false | true | which streams run |
+
+The framework clamps a value out of range; the CLI refuses it instead, before anything is read. The dials are written
+to `backend.analytics.extended` (the DuckDB sink) and, the same, to the old `analytics.extended` (what a Basin sink and
+frameworks before 0.4 read); the URLs and keys, experiments, `flushSeconds`, `recordShare` and the sink stay as they
+are, and `backend setup` keeps the dials. A dial a newer framework adds is kept by `set` and `unset`. `settings status`
+shows them on the `extended rec.` line. Who gets an extended recording is the built-in experiment
+`tt_extended_recording` (variants `off`, `on`), and only in sessions recorded in detail (`recordShare`): with no
+override nobody does, so `typetorch experiment weights tt_extended_recording 1,1` (half) or `typetorch experiment settle
+tt_extended_recording on` (all) turns it on.
 
 `--no-registry` (deploy, rollback, promote, approve, kernel deploy) is accepted and prints a one-line note.
 `--require-shared-seq` and `--require-registry` are gone (CLI 0.9).
@@ -598,7 +638,7 @@ build's channel in brackets when it differs.
 ### Chart marks on the backend
 
 CLI 0.9.1 (`src/marks.ts`): after a release or a place publish the CLI tells the backend, so the explorer's Deploys page
-and its chart markers show it. With typetorch.json `backend.url` and the game key (`TYPETORCH_API_KEY`), like alerts:
+and its chart markers show it. With typetorch.json `backend.url` and the fleet API key (`TYPETORCH_API_KEY`), like alerts:
 
 | After | Request |
 |---|---|
@@ -607,7 +647,7 @@ and its chart markers show it. With typetorch.json `backend.url` and the game ke
 | `backup refresh`, manual or automatic | `POST /v1/fleet/mark` `{ j: "cli", k: "backup", b, s, a, ch: "prod", pv?, m, t }` |
 
 `t` is unix ms. Best effort: 5 s timeout, never fails or slows the command (one dim `mark ... no chart mark for ...` line
-when it didn't go through; nothing in `--json` runs). No `backend.url` or no game key: nothing is sent.
+when it didn't go through; nothing in `--json` runs). No `backend.url` or no fleet API key: nothing is sent.
 
 ### Studio: typetorch serve
 
@@ -689,7 +729,8 @@ instead if you don't want the devDependency.
   shows **Apply** (the change goes into this checkout, uncommitted, so Rojo syncs it to Studio), **Deploy to dev**
   (`--dev-branch`) and **Discard**. Apply, Deploy to dev and the prod-channel branch need `@typetorch/dev-server`
   0.4.0, which is on the dev-server's main branch but not released yet (npm has 0.3.3). `--claude-users <ids>` lists the Roblox user ids allowed (remembered; before that, the owners in `typetorch.json`),
-  so add a remote helper's id there too: a remote Studio prompts as the Roblox user it paired with, and serve pairs with
+  so add a remote helper's id there too: a remote Studio prompts as the Roblox user you bound to its pairing link
+  (`typetorch serve pair --claude-user <their id or username>`; a username is looked up on Roblox; the device can't choose it, and without it gets no Claude tab), and serve pairs with
   remote-claude for them (nobody handles a remote-claude code). A remote-claude you start yourself in the repo works the
   same way (serve finds it through `.typetorch/remote-claude.session.json`). The tab sends Code only (the Live / Code
   pill just points you to the in-game DEV > Claude tab for Live) and has the in-game tab's other options: Toolbox,
@@ -814,10 +855,20 @@ you host. The CLI reads it:
 - **Setup:** `typetorch backend setup --url https://<host>` (see "Settings > Endpoint checks") writes the record's
   `backend` = `{url, key, analytics?: {flushSeconds, recordShare}}` and, for kernels before 0.4 and frameworks before 0.4,
   the old `fleet` = `{url, token}` and `analytics` (DuckDB ingest at `<url>/v1/ingest`, the same key; an existing
-  section keeps its experiments; a Basin sink is kept, see "Moving the backend") derived from it, with the game key from `TYPETORCH_API_KEY`, pings the servers, sends
-  the owner sync (`PUT /v1/access`) and sets typetorch.json `"backend": { "url": ... }` (dropping CLI 0.8's `"fleet"`,
-  which is still read with a warning). Reads use the admin token in `TYPETORCH_ADMIN_TOKEN`; alerts the CLI posts use the
-  game key (the backend refuses the admin token on its game routes). Both come from the environment or the game repo's
+  section keeps its experiments; a Basin sink is kept, see "Moving the backend") derived from it, with the fleet API key,
+  pings the servers, adds typetorch.json's owners as backend users with the admin role (once: existing users are left as
+  they are) and sets typetorch.json `"backend": { "url": ... }` (dropping CLI 0.8's `"fleet"`, which is still read with a
+  warning). The fleet API key: the record's while it still answers role `game` at the same address (a different
+  `TYPETORCH_API_KEY` is then only a warning, so a stale `.env` never undoes a rotation), else `TYPETORCH_API_KEY`, else
+  a new key (role `fleet`) setup creates with the admin API key (a failed check or write revokes it again). It is saved
+  as `TYPETORCH_API_KEY` in `.env` when that has none. A backend before users and roles gets the record's owners the old
+  way (`PUT /v1/access`), with one line saying so; one before API keys needs the server's `TYPETORCH_API_KEY` in `.env`.
+- **Rotating the fleet API key:** `typetorch backend setup --new-key` creates a new key, re-signs the record with it (the
+  ping moves servers within seconds), saves it in `.env`, then revokes the old one. An old key from the server's
+  environment (`TYPETORCH_API_KEY`, `TYPETORCH_API_KEY_PREVIOUS`) isn't a `ttk_` key: remove it there. Backends that still
+  read `TYPETORCH_API_KEY_PREVIOUS` keep working, but rotate with keys instead.
+- Reads use the admin API key in `TYPETORCH_ADMIN_TOKEN`; alerts the CLI posts use the fleet API key (the backend
+  refuses the admin API key on its game routes). Both come from the environment or the game repo's
   `.env` and are never printed or passed to a child process. Without them, `servers`, `report` and `alerts` say so in
   one line, and `--wait` is skipped with a note. `typetorch fleet setup` and `typetorch settings set analytics` moved
   here (CLI 0.9; both print where).
@@ -861,7 +912,7 @@ machine switches the sink between the checks and the write, nothing is written (
 
 **Separate ingest servers (optional).** `backend setup --ingest https://ingest.example.com` sets `backend.ingest`:
 framework 0.7.2+ posts events there with the same key, everything else stays on `backend.url` (the kernel ignores the
-field). Checked first: `/healthz` and that the game key answers role `game` there (`--force` writes it anyway).
+field). Checked first: `/healthz` and that the fleet API key answers role `game` there (`--force` writes it anyway).
 `--ingest none` removes it; without the flag it is kept (and checked again). Most games run one server and never set it.
 
 **Moving history: `typetorch backend migrate`.** A job on the backend that typetorch.json `backend.url` names copies

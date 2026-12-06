@@ -106,7 +106,7 @@ backend) a server answers within seconds; else at its next heartbeat (up to 30 s
 | `POST /v1/fleet/live-map/watch` | `fleet:debug` | the `/live` page is open (sent every 20 s; lapses after 60 s) |
 | `GET /v1/fleet/live-map` | `fleet:debug` | each live server's latest positions frame of the last 15 s |
 | `GET /v1/fleet/columns` | `explorer:read` | the declared columns of the live servers |
-| `POST /v1/fleet/streams` | game key | the kernel's samples (at most 64 KB and 32 frames a post, 90 posts a minute per server) |
+| `POST /v1/fleet/streams` | `ingest:write` | the kernel's samples (at most 64 KB and 32 frames a post, 90 posts a minute per server) |
 
 The wire format (heartbeat fields `xh`, `xd`, `cv`) is in the backend README's
 [Game-defined debug, streams and the live map](https://github.com/typetorch/backend#game-defined-debug-streams-and-the-live-map).

@@ -17,10 +17,10 @@ flowchart LR
     K[kernel on each game server] -->|heartbeat, reports, alerts, closing| F[fleet API<br/>SQLite]
     F -->|server lost, server stuck, backend alerts| F
     F -->|critical alerts| W[webhook<br/>Discord, Slack, JSON]
-    C[typetorch servers, report, alerts, deploy --wait] -->|admin token| F
+    C[typetorch servers, report, alerts, deploy --wait] -->|admin API key| F
 ```
 
-Each game server posts, with a write-only token:
+Each game server posts, with a write-only key (the fleet API key):
 
 | What | When |
 |---|---|
@@ -30,7 +30,7 @@ Each game server posts, with a write-only token:
 | **Closing notice** | when the server shuts down cleanly (so it isn't "lost") |
 
 That is under about 6 requests a minute per server, capped at 30 (Roblox allows 500 a minute per server, shared with
-your game). Failed posts are retried; a post never blocks a swap. The token is never logged.
+your game). Failed posts are retried; a post never blocks a swap. The key is never logged.
 
 **No MemoryStore for fleet data.** Heartbeats and reports never touch your experience's MemoryStore, whose quota your
 game shares. (The kernel still keeps each branch's head there: one small key.)
@@ -38,45 +38,44 @@ game shares. (The kernel still keeps each branch's head there: one small key.)
 ## Set it up
 
 `bun run typetorch init --phase backend` (CLI 0.10+) does steps 1 to 3 for you: on a VPS with Coolify, on a VPS
-without Docker, or on your PC behind a quick tunnel. It makes the two keys, writes them to `.env`, and points the game
+without Docker, or on your PC behind a quick tunnel. It makes the keys, writes them to `.env`, and points the game
 at the backend. The steps below do the same by hand.
 
 1. **Run the backend.** On a VPS with a domain ([Deploy on Coolify](https://github.com/typetorch/backend#deploy-on-coolify)
    or [run it on a VPS without Docker](https://github.com/typetorch/backend#run-it-on-a-vps-without-docker)), or on your PC
    behind a quick tunnel for a test ([analytics quick start](analytics.md#quick-start-a-local-test)). For a game on
-   Cloudflare Basin, run only its fleet part: `TYPETORCH_PARTS=fleet`. It needs two random values, 32+ characters each
-   and different: the game key `TYPETORCH_API_KEY` and the admin token `TYPETORCH_ADMIN_TOKEN`.
-2. **Give the CLI the keys.** In the game repo's `.env` (gitignored):
+   Cloudflare Basin, run only its fleet part: `TYPETORCH_PARTS=fleet`. Set
+   `TYPETORCH_ADMIN_TOKEN` there to a random value (`openssl rand -hex 32`): it becomes the first admin API key.
+2. **Give the CLI the key.** The same value in the game repo's `.env` (gitignored):
 
    ```text
-   TYPETORCH_ADMIN_TOKEN=<admin token>
-   TYPETORCH_API_KEY=<game key>
+   TYPETORCH_ADMIN_TOKEN=<admin API key>
    ```
 
-   The game key only writes; the admin token reads and manages. The CLI never prints them or passes them to a child process.
+   The CLI never prints it or passes it to a child process.
 3. **Point game servers at it:**
 
    ```sh
    bun run typetorch backend setup --url https://backend.example.com
    ```
 
-   It writes `backend` = `{ url, key }` (the game key) into the game's [signed settings record](settings.md), with the
+   It makes the game servers' write-only **fleet API key** (saved as `TYPETORCH_API_KEY` in `.env`) and writes `backend` =
+   `{ url, key }` into the game's [signed settings record](settings.md), with the
    `fleet` and `analytics` sections that kernels before 0.4 read derived from it, and `"backend": { "url": ... }` into
-   `typetorch.json`, then pings the servers and syncs the owners to the backend (they get the admin role there as users). It needs both prod signing keys (the record
+   `typetorch.json`, then pings the servers and adds the owners in `typetorch.json` as backend users with the admin role (once). It needs both prod signing keys (the record
    is signed; servers refuse one that doesn't verify) and kernel 0.3.8+. `--dry-run` shows what it would write;
    `bun run typetorch settings status` shows the record (the token hidden). Before it signs anything it
-   [checks](settings.md#checked-before-it-is-signed) the address (https, `GET /healthz` within 5 s) and the game key (not
-   the admin token) and refuses a broken one with a fix; `--force` writes anyway.
+   [checks](settings.md#checked-before-it-is-signed) the address (https, `GET /healthz` within 5 s) and the keys,
+   and refuses a broken one with a fix; `--force` writes anyway.
 4. **Check:** kernels read the record at boot, about every minute, and within seconds of a ping. Join a server, then
    `bun run typetorch servers`.
 
 - **On this PC:** `bun run typetorch backend run` starts a backend checkout behind a Cloudflare quick tunnel and runs
   `backend setup --url <tunnel>` each time the tunnel's address changes, so servers follow it within seconds (`init`
   sets it up and registers it as a login task). The explorer is then `http://localhost:8787`.
-- **Sign in with typetorch.dev:** a backend with a public https URL can let owners sign in through
-  [dash.typetorch.dev](https://dash.typetorch.dev) instead of a Roblox OAuth app per game. Owners get admin only
-  on a trusted browser (by default they are read-only elsewhere: the backend's `TYPETORCH_CENTRAL_LOGIN_UNBLESSED` decides):
-  `bun run typetorch backend bless` signs a one-time link with your main prod key and opens it in the browser to trust.
+- **Sign in with typetorch.dev:** a backend with a public https URL can let its users sign in through
+  [dash.typetorch.dev](https://dash.typetorch.dev) instead of a Roblox OAuth app per game. Their roles
+  decide what they may do.
   Details: the [backend README](https://github.com/typetorch/backend#sign-in-with-typetorchdev).
 
 ## Commands
@@ -212,13 +211,13 @@ TYPETORCH_ALERT_WEBHOOK_LEVELS=critical
 - [Backend alerts](#backend-alerts) go to the same webhook with the same level filter.
 - A webhook URL is a secret: keep it in the server's env file only.
 
-The API also streams changes live (Server-Sent Events, `GET /v1/fleet/stream`, admin token) for your own tools; the
+The API also streams changes live (Server-Sent Events, `GET /v1/fleet/stream`, an API key with `explorer:read`) for your own tools; the
 CLI polls for now.
 
 ## Errors, debug bundles and remote debug
 
 The same backend shows more than the fleet list. Open its **web explorer** (the backend's URL in a browser; sign in with
-the admin token, Sign in with Roblox, or typetorch.dev), with pages such as Overview, Players, Funnels, Experiments, Fleet,
+an API key, Roblox or typetorch.dev), with pages such as Overview, Players, Funnels, Experiments, Fleet,
 Live map, Deploys, Errors, Performance, Query and Settings ([The explorer](explorer.md)).
 
 - **Error logs** (kernel 0.4.0+): every server's errors, server and client, with player names and ids replaced
@@ -268,7 +267,7 @@ Live map, Deploys, Errors, Performance, Query and Settings ([The explorer](explo
   its location in an offline DB-IP database (no address is sent anywhere; `TYPETORCH_GEOIP=off` turns it off). Roblox
   servers leave through Roblox's own network, so it is the data center's region. The Fleet page has a Country column, a
   Countries tile and a By country table. The location goes to every signed-in role; the address only to the admin
-  role (owners and the admin token). Behind a proxy, set `TYPETORCH_TRUST_PROXY` or every server shows the proxy's
+  role. Behind a proxy, set `TYPETORCH_TRUST_PROXY` or every server shows the proxy's
   address and no location.
 - **Debug bundles** (kernel 0.5.3+): when a server fails (a critical alert, a generation that fails to start, players
   moved off it, or shutting down soon after a failure), it posts what happened by itself: the failure, the deploy
@@ -281,8 +280,8 @@ them for its lifetime.
 
 ## Debugging endpoints
 
-Two backend routes answer most "what is going on?" questions in seconds. Both take the admin token as
-`Authorization: Bearer <admin token>` (never the game key).
+Two backend routes answer most "what is going on?" questions in seconds. Both take an API key as
+`Authorization: Bearer <key>`, in the `viewer` role or above (the fleet API key can't read).
 
 ```sh
 curl -s -H "Authorization: Bearer $TYPETORCH_ADMIN_TOKEN" "$URL/v1/fleet/servers?branch=prod"
@@ -303,8 +302,7 @@ curl -s -X POST -H "Authorization: Bearer $TYPETORCH_ADMIN_TOKEN" -H "Content-Ty
   `{ columns, rows, truncated, ms }`. `TYPETORCH_SQL=0` turns it off (404). It answers "is anything arriving?" long
   before a chart does.
 - **`GET /v1/identity/resolve?pid=...&uid=...`:** turns analytics pids into Roblox UserIds and back (ids only). A
-  script or an LLM agent should use the backend's **lookup token** (`TYPETORCH_LOOKUP_TOKEN`), which works on this route
-  only, instead of the admin token.
+  script or an LLM agent should use an [API key](api-keys.md) with the `lookup` role, which works on this route only.
 - There is no `/v1/branches` or `/v1/registry` (404). Branch heads and the deployment history are in the CLI:
   `typetorch branch ls` and `typetorch deployments` ([the deployment log](deploy-and-rollback.md#the-deployment-log)).
 
