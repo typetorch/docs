@@ -82,8 +82,7 @@ There are two different things called "migrate". Only the first is TypeTorch's.
 everyone on this one server to a single new reserved server:
 - The new server runs the same branch (and A/B pin) and starts on the newest place version, so it gets the new kernel.
 - On a **public** server only owners can start it, because the players leave public matchmaking for a reserved
-  server. Friends can no longer find them through the public server list. On private and reserved servers, any dev can
-  start it.
+  server. On private and reserved servers, any dev can start it.
 - Players are teleported in batches of 25 and retried with backoff. Anyone still on the old server after 30 s is
   kicked with "This server moved. Please rejoin." Players who join the old server during the move are sent along too.
 - It moves one server, not the whole game. Other servers keep running until they empty.

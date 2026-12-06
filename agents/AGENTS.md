@@ -71,8 +71,8 @@ approving. You finish with a numbered "What you need to do" list that tells them
    actions, or any hosted CI to the game repo, and don't suggest them. Builds, cloud tests and deploys run on the user's
    machine. (TypeTorch's own packages are released by tag-triggered workflows; that is not a pattern for games.)
 10. **Never pass the override flags on your own:** `--replace-live`, `--force-data`, `--revoke-now` or `--force`, on
-    any command, in a command you run (where rule 2 allows one) or in a command you hand the user. Use one only when the
-    owner asks for that exact flag in this conversation. Each one skips a guard: deploying over a live build the
+    any `typetorch` command, in a command you run (where rule 2 allows one) or in a command you hand the user. Use one
+    only when the owner asks for that exact flag in this conversation. Each one skips a guard: deploying over a live build the
     checkout doesn't contain, running code older than migrated player data, revoking a signing key before servers have
     the new one, or a dirty/dev build on prod and a deploy without a durable head. When a command refuses, report the
     refusal and its reason to the user ([Operating a live game](../guides/operating-a-live-game.md#recovery)); don't
