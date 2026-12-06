@@ -18,8 +18,8 @@ apply a change within seconds, with no deploy and no place publish.
 |---|---|---|
 | `access` | `members`, `revoked`, `devBadgeId` from `typetorch.json` ([who gets the dev menu](../getting-started/fresh-setup.md#11-the-dev-menu-and-who-gets-it)) | `typetorch access push` |
 | `defaultBranch`, `channels` | from `typetorch.json` | `typetorch settings push` |
-| `fleet` | derived from `backend` for kernels before 0.4: `{ url, token }`, the [fleet API](fleet-and-alerts.md) and its write-only ingest token | `typetorch backend setup` |
-| `backend` | `{ url, key, ingest?, analytics?, notify? }`: the TypeTorch backend and its game key (CLI 0.9; kernels before 0.4 read the `fleet` and `analytics` sections it derives). `ingest` (framework 0.7.2+, CLI 0.19.0+) is the address of separate [ingest servers](emergency-scale-ups.md#5-several-ingest-servers-optional): events go there, everything else stays on `url`. `analytics` holds the analytics dials and the experiment overrides. `notify` = `{ keys: { current, previous?, since } }`: the [notification](notifications.md) launch-data signing keys (43-character base64url strings; `since` in unix seconds) | `typetorch backend setup` (`--ingest`); `typetorch experiment` for `backend.analytics.experiments` ([Analytics: experiments](analytics.md#experiments)); `typetorch notify key rotate` for `backend.notify` ([Notifications: keys](notifications.md#keys-and-the-signed-tap)) |
+| `fleet` | derived from `backend` for kernels before 0.4: `{ url, token }`, the [fleet API](fleet-and-alerts.md) and its write-only key | `typetorch backend setup` |
+| `backend` | `{ url, key, ingest?, analytics?, notify? }`: the TypeTorch backend and the game servers' fleet API key (CLI 0.9; kernels before 0.4 read the `fleet` and `analytics` sections it derives). `ingest` (framework 0.7.2+, CLI 0.19.0+) is the address of separate [ingest servers](emergency-scale-ups.md#5-several-ingest-servers-optional): events go there, everything else stays on `url`. `analytics` holds the analytics dials and the experiment overrides. `notify` = `{ keys: { current, previous?, since } }`: the [notification](notifications.md) launch-data signing keys (43-character base64url strings; `since` in unix seconds) | `typetorch backend setup` (`--ingest`); `typetorch experiment` for `backend.analytics.experiments` ([Analytics: experiments](analytics.md#experiments)); `typetorch notify key rotate` for `backend.notify` ([Notifications: keys](notifications.md#keys-and-the-signed-tap)) |
 | `analytics` | the [analytics sink settings](analytics.md#settings-the-analytics-field), derived from `backend`, or a Basin sink | `typetorch backend setup` (`--analytics basin\|duckdb` switches the sink) |
 | `game` | your own live values, read with `TypeTorch.liveConfig`, plus two [reserved keys](#reserved-game-keys) | `typetorch settings set game.<key>` |
 
@@ -45,9 +45,8 @@ bun run typetorch experiment weights onboarding 3,1   # an analytics experiment 
 
 Every write reads the record, checks that your keys signed it, changes one field, raises `seq` by one, signs it with
 both keys and writes it back (if another machine wrote in between, it starts over on the newer record). Then it pings
-the servers, and sends the record's owners to the backend (`PUT /v1/access` with `TYPETORCH_ADMIN_TOKEN`; only owners
-may Sign in with Roblox there). A backend that is down or refuses is a warning, never a failed write:
-`typetorch access push` sends the owners again.
+the servers. The record doesn't decide who may use the backend: its own
+[users](backend-operations.md#users) do.
 
 - `settings set` takes `game.<key>` only. The other fields have their own commands (table above).
 - `--dry-run` shows the result without writing.
@@ -59,7 +58,7 @@ may Sign in with Roblox there). A backend that is down or refuses is a warning, 
   (`universe-datastores.objects:read`, `:create`, `:update`) plus `universe-messaging-service:publish` for the ping.
 - `typetorch keys rotate` and `keys resign` re-sign the record with the new keys.
 - `typetorch notify key rotate` writes `backend.notify.keys` first, then sends the new key to the backend (the previous key stays valid 14 days). The keys are
-  secrets like the game key: `settings status` and `get` hide them, and `backend setup` keeps them.
+  secrets like the fleet API key: `settings status` and `get` hide them, and `backend setup` keeps them.
 - `typetorch doctor` reads it, checks the signature and tests the `backend` address and keys in it.
 
 ### Checked before it is signed
@@ -72,9 +71,9 @@ A wrong address or key in `backend` isn't rejected by anything else: game server
    the kernel accepts, and is the server's base address (not a `/v1/...` path). `doctor` accepts http on localhost for
    `typetorch.json` `backend.url`, which only the CLI reads.
 2. **healthz**: `GET <url>/healthz` answers `{"ok":true}` within 5 seconds.
-3. **key and admin token**: `GET <url>/v1/auth/check` (it changes nothing) says the game key has role `game` (write-only)
-   and that the fleet and analytics parts run, and the admin token has role `admin`. Refused even with `--force`: the admin
-   token in the game key's place, or the same value for both.
+3. **key and admin**: `GET <url>/v1/auth/check` (it changes nothing) says the fleet API key has role `game` (write-only)
+   and that the fleet and analytics parts run, and the admin API key has role `admin`. Refused even with `--force`: a key
+   that can do more than write in the fleet key's place, or the same value for both.
 
 If one fails, the command prints it in red with a fix, writes nothing and exits 1; `--force` writes anyway. The checks need
 a backend with `GET /v1/auth/check` (`@typetorch/backend`).
@@ -196,7 +195,6 @@ kernel 0.3.8:
 1. `bun run typetorch settings push` (defaultBranch, channels, dev access).
 2. `bun run typetorch backend setup --url <your backend>` if you use one (or `bun run local -- --game <game repo>` in the
    backend folder for a local test: it runs `backend setup` for you).
-3. `bun run typetorch access push`: the owners also go to the backend (only they may Sign in with Roblox there).
-4. `bun run typetorch settings status` to check. Then delete the old keys in Creator Hub (Configs) if you like.
+3. `bun run typetorch settings status` to check. Then delete the old keys in Creator Hub (Configs) if you like.
 
 Until step 1, only the experience owner is a dev on 0.3.8 servers.
