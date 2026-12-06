@@ -6,11 +6,11 @@ carry across a deploy, kernel updates, the safety nets the CLI gives you, and th
 game.
 
 ::: warning Status
-Parts of this page describe CLI changes that are still in review and not released yet:
+Parts of this page describe CLI changes that are merged but not released yet (newer than CLI 0.19):
 - save before send, the live-head guard and one-way deploys: [typetorch/cli#54](https://github.com/typetorch/cli/pull/54);
 - the two-phase `keys rotate`: [typetorch/cli#49](https://github.com/typetorch/cli/pull/49).
 
-Until they ship, `deploy` sends the message first and stores the head after it, and `keys rotate` revokes the old key
+In a released CLI, `deploy` sends the message first and stores the head after it, and `keys rotate` revokes the old key
 straight away. None of these changes has run against a live game yet.
 :::
 

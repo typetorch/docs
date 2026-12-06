@@ -187,8 +187,8 @@ Some servers didn't pick up the deploy in time and sent nothing. Nothing is roll
 check again with `bun run typetorch servers --branch <b>`.
 
 **`the fleet API isn't configured` (from `servers`, `report`, `alerts`, or `--wait` skipped).**
-Set it up once: [Live servers and alerts](fleet-and-alerts.md#set-it-up). The CLI needs `TYPETORCH_ADMIN_TOKEN` and
-`TYPETORCH_API_KEY` in the game repo's `.env`, and `typetorch.json` `backend.url`.
+Set it up once: [Live servers and alerts](fleet-and-alerts.md#set-it-up). The CLI needs `TYPETORCH_ADMIN_TOKEN` (an admin
+API key) in the game repo's `.env` and `typetorch.json` `backend.url`; `backend setup` adds `TYPETORCH_API_KEY`.
 
 **Asset names show up as `####` in Creator Hub.**
 Roblox's text filter censors some hex names unpredictably. The CLI renames censored payloads to `TypeTorch payload`;
@@ -261,24 +261,24 @@ The place's kernel has no `Fleet` module: a place project that maps the kernel's
 too (kernel 0.3.2+). Map it, then publish the place.
 
 **Dev menu: "Fleet API failing", or `servers` lists nothing.**
-The fleet URL doesn't answer or the token is wrong. Run `bun run typetorch doctor`: it tests the `backend` address and
+The fleet URL doesn't answer or the key is wrong. Run `bun run typetorch doctor`: it tests the `backend` address and
 keys in the live settings record (the URL, `GET /healthz` within 5 s, and the keys) and prints a fix
 for each failure. A quick tunnel gets a new URL every time it starts: run `bun run typetorch backend setup --url <new url>`
 again (or restart `bun run local -- --game <game repo>` in the backend folder). Running servers (kernel 0.3.8+) switch within seconds; new
 servers at once.
 
 **`backend setup` says "refusing to write ... nothing was signed or written".**
-Before it signs anything the CLI tests the address and the token, and one of them failed. The message lists each
+Before it signs anything the CLI tests the address and the keys, and one of them failed. The message lists each
 failing check with a `fix:` line:
 
 | Check | Meaning |
 |---|---|
 | `url` | not a URL, not https (game servers and the kernel only use https; http only on localhost, for this PC), user info in it, or not the server's base address |
 | `healthz` | `GET <url>/healthz` didn't answer `{"ok":true}` within 5 s: a dead quick tunnel (start `bun run local` again; the URL changes every run), a stopped server, a wrong host, or something else answers there |
-| `key` | the server refused the game key (`TYPETORCH_API_KEY` in the game repo's `.env`), or that part of the server is off (`TYPETORCH_PARTS`), or it is the admin token (never put that in the record: every script in your game can read it) |
-| `admin` | `TYPETORCH_ADMIN_TOKEN` isn't the admin token (the server answers role `admin` for it), or it is the same value as the game key |
+| `key` | the server refused the fleet API key (remove `TYPETORCH_API_KEY` from the game repo's `.env` and run `backend setup` again: it makes one), or that part of the server is off (`TYPETORCH_PARTS`), or it is an admin key (never put that in the record: every script in your game can read it) |
+| `admin` | `TYPETORCH_ADMIN_TOKEN` isn't an active admin API key of this backend ([Locked out](backend-operations.md#locked-out)), or it is the same value as the fleet API key |
 
-Fix it and run the command again. `--force` writes the value anyway (the failures print as warnings), except an admin token in the key's place, which is always refused. `bun run local`
+Fix it and run the command again. `--force` writes the value anyway (the failures print as warnings), except a key that can do more than write, which is always refused. `bun run local`
 prints the same message in red when the game's CLI refuses its tunnel, and keeps the tunnel running.
 
 **Server log (or Analytics / Fleet API line in the dev menu): `HttpError: NetFail`, `DnsResolve`, `ConnectFail`, HTTP 530.**

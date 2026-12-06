@@ -658,7 +658,8 @@ End with this list, filled in for the project (drop what doesn't apply). Also ap
    it for API keys today. Deploys work without it: `kernel deploy` patches the place through Luau Execution when the place allows saving through
    the API, and takes a copy of the place otherwise (`--place-file`, see "Updating the kernel in a game").
 4. **Put it in the game repo's `.env`:** the line `OPENCLOUD_API_KEY=<key>` (gitignored; CLI 0.9 reads the keys from there:
-   `OPENCLOUD_API_KEY`, and `TYPETORCH_API_KEY` and `TYPETORCH_ADMIN_TOKEN` for the backend). Never commit it or paste it
+   `OPENCLOUD_API_KEY`, and for the backend `TYPETORCH_ADMIN_TOKEN`, an admin API key; `backend setup` adds
+   `TYPETORCH_API_KEY`, the game servers' key). Never commit it or paste it
    into chat.
 5. **Check:** `bun run typetorch doctor`. Expect `ok` for the tools, `typetorch.json`, each key and the scopes you added.
 6. **Prod signing keys:** `bun run typetorch keys init`, `bun run typetorch keys init --fallback`, commit

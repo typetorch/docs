@@ -158,7 +158,7 @@ server is only read. Nothing is copied from its data folder.
 Both servers run the same backend version (the old one serves the export API, and one backend version pins one DuckDB).
 
 1. **Update the old server** to this backend version. Then deploy the new server with **its own URL** and **the old
-   keys**: `TYPETORCH_API_KEY` and `TYPETORCH_ADMIN_TOKEN`, the same values as the old server. Nothing else changes for
+   keys**: `TYPETORCH_API_KEY` and `TYPETORCH_ADMIN_TOKEN`, the same values as in the game repo's `.env`. Nothing else changes for
    the game yet.
 2. **Switch the game** to the new server:
 
@@ -170,7 +170,7 @@ Both servers run the same backend version (the old one serves the export API, an
    every 55 s). The old server keeps its address and takes in what servers had in flight.
 3. **Point the Roblox erasure webhook** at `https://new.example.com/v1/erasure` (Creator Hub > Webhooks, same secret).
    From now on an erasure reaches the new server, and it covers rows that arrive by the move too.
-4. **Start the move** on the new server. The old server's admin token goes in `TYPETORCH_OLD_ADMIN_TOKEN` (the
+4. **Start the move** on the new server. An admin API key of the old server goes in `TYPETORCH_OLD_ADMIN_TOKEN` (the
    environment or `.env`, never a flag):
 
    ```sh
@@ -212,11 +212,11 @@ These do not come across. Set them up again on the new server:
 | Not moved | On the new server |
 |---|---|
 | Raw archives | Nothing: the same rows are already in the day files |
-| Trusted browsers (`devices.json`) | `bun run typetorch backend bless` |
+| Users and custom roles | `backend setup` adds the owners; add the rest again ([users](backend-operations.md#users)) |
 | `instance.key` | Sign in with typetorch.dev: **Add project** again for the new fingerprint |
 | Alert webhook URL | Enter it again on the Settings page |
-| Admin allow list and token login | Set them again on the Settings page, on purpose |
-| Named API keys | `bun run typetorch keys create` again ([API keys](api-keys.md)) |
+| Admin allow list and API key login | Set them again on the Settings page, on purpose |
+| API keys (except those in the environment) | `bun run typetorch apikeys create` again ([API keys](api-keys.md)) |
 | Notifications (`notify.db`) | Not copied |
 
 ## 4. Analytics to Basin and back
@@ -314,8 +314,9 @@ Setting it up:
 1. **A bucket** with the S3 API (for example R2), and an API token with object read and write on it.
 2. **The main server:** set `TYPETORCH_ROLE=main` and the four `TYPETORCH_QUEUE_*` bucket variables. Redeploy it first.
 3. **Each ingest node:** the same image with its own volume, `TYPETORCH_ROLE=ingest`, the bucket variables, and
-   `TYPETORCH_MAIN_URL` (the main server's address). Its `TYPETORCH_API_KEY` and `TYPETORCH_ADMIN_TOKEN` are the same
-   values as the main server's.
+   `TYPETORCH_MAIN_URL` (the main server's address). Its `TYPETORCH_API_KEY` is the game's fleet API key and its
+   `TYPETORCH_ADMIN_TOKEN` an admin API key, both the values in the game repo's `.env`: a node knows only these, so
+   [rotate them](backend-operations.md#rotate-a-key) with care.
 4. **One address for the nodes:** a load balancer, or DNS round-robin, e.g. `https://ingest.example.com`.
 5. **Point the game at it:**
 
@@ -323,10 +324,10 @@ Setting it up:
    bun run typetorch backend setup --ingest https://ingest.example.com
    ```
 
-   The CLI checks the address and the game key there first. Game servers send events to it within a minute. Heartbeats
+   The CLI checks the address and the fleet API key there first. Game servers send events to it within a minute. Heartbeats
    and the rest stay on the main server. `--ingest none` moves events back to the main server.
 
-Watch the main server's **Backend stats** page (the queue tiles) and each node's `/healthz` with the admin token. If the
+Watch the main server's **Backend stats** page (the queue tiles) and each node's `/healthz` with its `TYPETORCH_ADMIN_TOKEN`. If the
 bucket can't be reached, the main server raises a `queue_bucket_down` alert ([Live servers and alerts](fleet-and-alerts.md#backend-alerts)).
 
 The full variable table for each role, and the rules for erasure on the nodes:

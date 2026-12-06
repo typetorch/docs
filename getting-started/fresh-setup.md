@@ -328,8 +328,9 @@ Add these permissions and select your experience where asked:
 OPENCLOUD_API_KEY=<your key>
 ```
 
-With the TypeTorch backend, two more lines go there: `TYPETORCH_API_KEY=<the backend's game key>` and
-`TYPETORCH_ADMIN_TOKEN=<the backend's admin token>` (then `bun run typetorch backend setup --url <backend>`).
+With the TypeTorch backend, one more line goes there: `TYPETORCH_ADMIN_TOKEN=<an admin API key of the backend>`
+([the first admin](../guides/backend-operations.md#the-first-admin)). Then `bun run typetorch backend setup --url <backend>`
+makes the game servers' key and adds it as `TYPETORCH_API_KEY`.
 `--env-file <path>` or `TYPETORCH_ENV_FILE` (real environment) read another file instead of `.env`.
 
 - One shared key (`OPENCLOUD_API_KEY`) is the simple setup. You may split it per job instead:
