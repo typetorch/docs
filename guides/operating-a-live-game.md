@@ -131,7 +131,8 @@ What a branch runs is its DataStore head, not your machine's deploy log, which m
 
 Some deploys migrate player data, and running older code afterwards could read or overwrite the migrated records. Mark
 those deploys one-way: `deploy --one-way`, or raise `"dataVersion"` in `typetorch.json` (a whole number; a raise above
-the branch's floor makes the deploy one-way by itself).
+the branch's floor makes the deploy one-way by itself). A branch's first deploy only records a starting floor and stays
+two-way. `promote` and `deploy --reupload` follow the same rules.
 
 A one-way deploy:
 1. writes the branch's **data floor** to the DataStore before it goes live. If that write fails, nothing is published.
