@@ -419,6 +419,13 @@ left in the payload fails `typetorch build` with "the payload may hold only Fold
 
 Every module must be stoppable and restartable: a deploy stops it and starts a fresh copy in the same server.
 
+**Deploys land mid-play, on purpose.** TypeTorch exists so updates ship while players are playing, with no "wait for
+the round to end", no maintenance windows and no between-round update slots. Never add any of those, never delay,
+queue or batch swaps "until a safe moment", and never suggest restarting servers to apply an update. When something
+breaks across a swap, make that module swap-safe (the rules below: persist, resume, idempotent joins); that is the fix.
+A swap-hold API, if one exists, is an opt-in for rare edge cases the game owner asks for by name (e.g. a single
+cutscene that can't resume); never add it by default or as a shortcut around swap-safety.
+
 1. **Everything in the trove:** `this.trove.connect(signal, fn)`, `this.trove.add(instance)`,
    `this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`. **No cleanup touches a
    trove:** a function added to a trove must never call `trove.remove`, `add` or `extend` (Trove throws "Cannot call
