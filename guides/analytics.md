@@ -324,8 +324,8 @@ Node 20+, DuckDB inside the process (no database server).
   by deleting old day files (`TYPETORCH_KEEP_DAYS`, 400 by default).
 - **Fits in 1 GB:** DuckDB is capped at 400 MB and spills to disk. Measured on one core: 10,000 events/s at a p99 of
   35 ms and about 300 MB of memory. 1,000 players online is about 10 million events a day, far below that.
-- **Tokens:** game servers send with the write-only game key (`TYPETORCH_API_KEY`); queries need the admin token
-  (`TYPETORCH_ADMIN_TOKEN`), which stays on your PC.
+- **Keys:** game servers send with the write-only fleet API key; queries need an [API key](api-keys.md) in the `viewer`
+  role or above.
 - **A 1 GB VPS:** the backend README has the full guide (swap file, firewall, a systemd service, Caddy for TLS,
   backups): [Run it on a VPS without Docker](https://github.com/typetorch/backend#run-it-on-a-vps-without-docker). Back up the day files
   and the raw archives off the VPS.
@@ -362,7 +362,7 @@ server-only (never sent to clients), and a change reaches running servers within
 with no deploy or place publish.
 
 - **DuckDB (framework 0.4+, kernel 0.4+):** the record's `backend` = `{ url, key, analytics? }` is the sink: events go to
-  `<url>/v1/ingest` with the game key, and the dials come from `backend.analytics` (`flushSeconds`, `recordShare`,
+  `<url>/v1/ingest` with the fleet API key, and the dials come from `backend.analytics` (`flushSeconds`, `recordShare`,
   `recordSeconds`, `positions`, `techEvery`, `experiments`, and the join data dials `joinData` and `joinLaunchPrefix`:
   [Settings](settings.md#the-analytics-dials-backendanalytics)).
 - **Separate ingest servers (framework 0.7.2+):** with `backend.ingest` in the record, events go to `<ingest>/v1/ingest`
@@ -376,7 +376,7 @@ with no deploy or place publish.
 {
   "backend": "duckdb",
   "events": "https://analytics.example.com/v1/ingest",
-  "token": "<the game key, write-only>",
+  "token": "<the fleet API key, write-only>",
   "flushSeconds": 15,
   "recordShare": 1,
   "techEvery": 60,
@@ -389,7 +389,7 @@ with no deploy or place publish.
 | `backend` | `duckdb` or `basin` |
 | `events` | DuckDB: the server's ingest URL. Basin: the events stream endpoint |
 | `recordings` | Basin: the recordings stream endpoint (without it nothing is recorded). DuckDB: unused |
-| `token` | the write-only token: the DuckDB ingest token, or the Basin send token. Never logged |
+| `token` | the write-only token: the fleet API key (DuckDB), or the Basin send token. Never logged |
 | `flushSeconds` | seconds between sends, 5-300 (default 15) |
 | `recordShare` | share of new players recorded in detail, 0-1 (default 1) |
 | `recordSeconds` | seconds a first-session recording runs after the first input, 10-600 (default 60; framework 0.7.1+) |
@@ -482,7 +482,7 @@ logs it in the audit log (`experiment.prepare`) and answers the exact command to
 typetorch experiment weights onboarding 3,1 --variants short,long
 ```
 
-Viewers see no controls, and the route answers them 403.
+Users with only the viewer role see no controls, and the route answers them 403.
 
 **Per server:** a share of servers runs a different build: a kernel A/B pin (`bun run typetorch pin <artifact>
 --branch prod --pct 10`, signed on prod; on dev branches also the dev menu's "Load a build" > Share of a branch). Events
@@ -574,9 +574,9 @@ Each query's options are in the [backend README](https://github.com/typetorch/ba
 the names with a summary and the default range. Run them in three ways:
 
 - `bun run report` in the backend repo: the main ones in your terminal ([below](#bun-run-report)).
-- **HTTP** (DuckDB server): `POST /v1/query/<name>` with `Authorization: Bearer <admin token>` and the body
+- **HTTP** (DuckDB server): `POST /v1/query/<name>` with `Authorization: Bearer <API key>` and the body
   `{ "filters": { "from": "2026-09-01", "dev": "phone" }, "options": { "funnel": "onboarding" } }`. The answer is
-  `{ result, ms }`. The explorer's read-only viewers and named [API keys](api-keys.md) with the right scope can query too.
+  `{ result, ms }`. The key needs `explorer:read` (the viewer role). Signed-in users with it can query too.
 - **Code**, on either backend (a `.ts` file in a folder with `@typetorch/backend` installed, run with `bun`):
 
   ```ts
@@ -594,8 +594,8 @@ Useful options: `funnel` (`funnel` name), `timeline` and `player-graph` (`pid`),
 `all`, `zone`, `screen` or `activity`; `minCount`; `maxEdges`), `experiment` (`experiment`, `scope`, `control`,
 `weights` for the split check), `explain` (`metric`, `dimension`, `baseline`).
 
-**"Is anything arriving?"** Ask the DuckDB server directly instead of waiting for a chart: `POST /v1/sql` with the
-admin token and one read-only `SELECT` over `events` and `recordings` (today's live rows included) answers in seconds.
+**"Is anything arriving?"** Ask the DuckDB server directly instead of waiting for a chart: `POST /v1/sql` with an
+API key (`analytics:sql`) and one read-only `SELECT` over `events` and `recordings` (today's live rows included) answers in seconds.
 Charts bucket by time, so their newest bucket can trail by a few minutes. See
 [Debugging endpoints](fleet-and-alerts.md#debugging-endpoints).
 
@@ -633,7 +633,7 @@ bun run report -- --game ../my-game
 bun run report -- --game ../my-game --pid <pid>
 ```
 
-It asks the running backend (`http://127.0.0.1:8787` by default, `--url` changes it) with the admin token from the game repo's
+It asks the running backend (`http://127.0.0.1:8787` by default, `--url` changes it) with the admin API key from the game repo's
 `.env`, and prints the overview, the Roblox-style numbers, the top events, the `onboarding` funnel, experiments, the live
 servers, and one player's timeline and node graph (Mermaid). Without `--pid` it picks the player seen last. It never prints
 tokens.
@@ -662,7 +662,7 @@ tokens.
   `:delete` and `TYPETORCH_ERASURE_DELETE_LINK=1` to also delete the link). The pids' rows leave the live file at
   once; day files, rollups and raw archives are rewritten in the background, and later rows of those pids are dropped.
   Then the UserId's identity rows are deleted (and refused afterwards). Its log keeps the notification id and outcome,
-  never the UserId. The admin token can also erase by pid: `POST /v1/erasure` `{ "pid": "..." }`.
+  never the UserId. A caller with `data:manage` can also erase by pid: `POST /v1/erasure` `{ "pid": "..." }`.
 - **Basin can't delete rows** (its SQL is read-only). Delete the `p/<UserId>` link with the rest of the player's data:
   their rows stay, unlinked (not anonymous: see above).
 

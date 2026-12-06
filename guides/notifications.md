@@ -120,7 +120,7 @@ const disconnect = notify.onOpen((player, open) => {
 - `want` is an upsert per (user, kind, key): the last write wins. `at` is the earliest send time (default now),
   `until` the latest, and it must be after `at` (refused otherwise). Works for offline users.
 - Intents are batched like analytics (a swap-safe queue, flushed every `flushSeconds` and at 200 items) to the backend
-  with the game key. Presence is added for you on join and leave, so nobody gets a notification while in the game or
+  with the fleet API key. Presence is added for you on join and leave, so nobody gets a notification while in the game or
   just after leaving. Game servers re-send "online" for every player still in the server every 3 hours; the backend
   treats an "online" older than `notify.presenceStaleHours` (default 6) as gone, so a server that crashed without its
   leave events doesn't block those players forever.
@@ -354,7 +354,7 @@ A list that passed review, in priority order (lower wins on a day with several d
 1. `typetorch notify templates`, paste each text into **Engagement > Notifications**, `templates set <kind> <id>`,
    `typetorch notify push` ([Templates](#templates)).
 2. **Send every kind once to yourself with realistic params**: `typetorch notify test <yourUserId> <kind> --param name=value`.
-   A test send skips the caps and goes out at once. Then check `GET /v1/notify/user?uid=<userId>` (admin token) or the
+   A test send skips the caps and goes out at once. Then check `GET /v1/notify/user?uid=<userId>` (an admin API key) or the
    explorer's player page: `sent` + `http 200`.
 3. **Roblox's text filter runs on the whole rendered message, placeholders filled in.** A blocked one answers
    `400 INVALID_ARGUMENT` "######## contains words blocked by the text filter." The `#` mask is as long as the rendered

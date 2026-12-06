@@ -394,8 +394,8 @@ explorer can show them:
 | `kernel deploy`, `kernel restore` | `POST /v1/fleet/mark` | the kernel version, the new place version |
 | `backup refresh` (manual or automatic) | `POST /v1/fleet/mark` | the build that became the backup, the new place version |
 
-- They use the game key (`TYPETORCH_API_KEY`), like the CLI's alerts. Without `backend.url` in `typetorch.json` or a game
-  key, nothing is sent.
+- They use the fleet API key (`TYPETORCH_API_KEY`), like the CLI's alerts. Without it or `backend.url` in
+  `typetorch.json`, nothing is sent.
 - Best effort: 5 s timeout, never fails or holds up the command. When one doesn't go through, the output has one line,
   `mark        no chart mark for ...`.
 - The explorer shows them on the **Deploys** page (the release history) and as vertical markers on its charts. The

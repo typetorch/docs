@@ -43,7 +43,7 @@ The app uses these backend routes. They are on the backend's main branch.
 
 | Feature | Backend routes |
 |---|---|
-| Browser sign-in, admin-token sign-in, refresh, sign-out, revoke | `/auth/mobile/*`, `/v1/auth/mobile/*` |
+| Browser sign-in, API key sign-in, refresh, sign-out, revoke | `/auth/mobile/*`, `/v1/auth/mobile/*` |
 | Live numbers, live watch and widgets | `GET /v1/mobile/live`, with `metrics=` for widget stats and the release garden |
 | Milestone pushes | `POST` and `DELETE /v1/mobile/push`, `POST /v1/mobile/push/test`, and the `ccuMilestone` alert rule |
 | TypeTorch pages | the explorer's `/v1/...` routes, called with the mobile token |
@@ -58,10 +58,13 @@ The Projects, analytics and tools use Roblox's own APIs and do not need a backen
 2. Pick a sign-in method:
    - **Sign in with the browser** (the default). The app opens the backend's sign-in page. You sign in with Roblox there,
      approve the consent page and come back to the app.
-   - **Use the admin token.** Paste the backend's admin token once. The app trades it for a device token and forgets the
-     admin token. Over `http://` the app asks first.
-3. The sign-in gives a role. **admin** can use everything the admin token can. **web** is read-only, like the explorer's
-   viewers.
+   - **Use an API key.** Paste any active [API key](api-keys.md) whose roles give `explorer:read`: make one in the
+     explorer, or with `bun run typetorch apikeys create phone --role viewer` (`admin` for full access). The app trades
+     it for a mobile token with the key's roles and forgets the key. Over `http://` the app asks first. It doesn't work
+     while the backend's API key login is off.
+3. The sign-in gives the permissions of your roles on that backend
+   ([users](backend-operations.md#users)): an owner (the admin role) can use everything, a viewer only
+   reads. A phone signed in with only read permissions never gets more than the viewer role holds.
 
 The phone keeps a mobile token (`ttm_...`) for each backend, in the phone's secure storage. The token lasts 60 days by
 default, and the backend can set 30 to 90. The app renews it when fewer than 15 days remain, and the old token is revoked
@@ -70,7 +73,7 @@ at once. A renewed token keeps its sign-in's time: after 180 days from the sign-
 
 To sign a phone out, use the app's sign-out. On the backend's Settings page, the **Mobile app sessions** card lists the
 sessions and revokes one, or every phone at once (**Revoke all**). A backend that rejects the token marks that backend as
-signed out. Changing the backend's admin token ends the tokens made with the admin token, but not the Roblox users'
+signed out. Revoking an API key, or turning API key login off, ends the tokens made with it, but not the Roblox users'
 tokens: use **Revoke all** for those.
 
 ## Open Cloud key
