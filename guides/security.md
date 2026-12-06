@@ -136,7 +136,7 @@ kernels or frameworks ship it to every client as before (still gated on the serv
   experience.
 - If a key leaks: revoke it in Creator Hub at once and create a new one. If a signing key leaks:
   `typetorch keys rotate` (main) or `typetorch keys init --fallback --force` + `kernel deploy` (fallback). If a token
-  leaks: rotate it. For a backend API key: revoke it and make another, with `typetorch backend setup --new-key` for the fleet
+  leaks: rotate it. For a backend API key: `typetorch apikeys regenerate <id>`, with `typetorch backend setup --new-key` for the fleet
   key ([Rotate a key](backend-operations.md#rotate-a-key)).
 
 ## `typetorch serve` and remote Studios

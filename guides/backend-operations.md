@@ -84,8 +84,8 @@ Sign in to the explorer with that key, or with Roblox once [it is set up](explor
 | Key | How |
 |---|---|
 | Fleet API key | `bun run typetorch backend setup --new-key`: makes a new key, re-signs the record, pings the servers, saves it in `.env`, then revokes the old one. If the old one came from the backend's environment, remove the variable there and revoke "fleet (from env)" on the Access tab |
-| Admin API key | `bun run typetorch apikeys create <name> --role admin`, put the new key in `.env` as `TYPETORCH_ADMIN_TOKEN`, then `apikeys revoke` the old one. Or set a new `TYPETORCH_ADMIN_TOKEN` on the backend and in `.env`, and restart |
-| Any other | make a new one, give it to the tool, revoke the old one |
+| Admin API key | `bun run typetorch apikeys regenerate <id> --keep-old 1`, then put the new key in `.env` as `TYPETORCH_ADMIN_TOKEN` within the hour. Or set a new `TYPETORCH_ADMIN_TOKEN` on the backend and in `.env`, and restart |
+| Any other | `bun run typetorch apikeys regenerate <id\|name> --keep-old 24`, give the new key to the tool ([Regenerate a key](api-keys.md#regenerate-a-key)) |
 
 Revoking a key ends the explorer sessions and app tokens made with it. **With ingest nodes**, a fleet key must also be
 set on each node: run `backend setup --new-key --ingest none`, set the new value as `TYPETORCH_API_KEY` on the nodes and
@@ -174,6 +174,7 @@ From the game folder, with an admin API key (`TYPETORCH_ADMIN_TOKEN`) in `.env` 
 | `typetorch apikeys create <name> --role <role>[,<role>] [--expires 365d]` | make an API key; prints it once |
 | `typetorch apikeys list` | the keys; `--all` shows revoked ones too |
 | `typetorch apikeys edit <id> --role <role>[,<role>]` | replace a key's roles |
+| `typetorch apikeys regenerate <id\|name> [--keep-old <hours>]` | a new key with the same name, roles and expiry; prints it once |
 | `typetorch apikeys revoke <id>` | revoke a key at once |
 | `typetorch roles list` | the roles and their permissions |
 | `typetorch users list` | the users, their roles and source |
@@ -192,7 +193,7 @@ All need `access:manage`.
 
 | Route | What |
 |---|---|
-| `GET` / `POST /v1/admin/keys`, `PATCH` / `DELETE /v1/admin/keys/<id>` | list, create (`{ name, roles, expiresDays? }`), change roles, revoke |
+| `GET` / `POST /v1/admin/keys`, `PATCH` / `DELETE /v1/admin/keys/<id>`, `POST /v1/admin/keys/<id>/regenerate` | list, create (`{ name, roles, expiresDays? }`), change roles, revoke, regenerate (`{ keepOldHours? }`) |
 | `GET` / `POST /v1/admin/roles`, `PATCH` / `DELETE /v1/admin/roles/<name>` | roles; built-in ones can't be deleted |
 | `GET` / `POST /v1/admin/users`, `PATCH` / `DELETE /v1/admin/users/<userId>` | users (`{ userId, roles, note? }`); `DELETE` ends their sessions |
 | `GET /v1/admin/permissions` | the permission list, the roles, the route table |
