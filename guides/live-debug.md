@@ -64,7 +64,7 @@ accepted and checked, and nothing reaches the backend.
 | Columns per server | 15 of your own (framework 0.7.4+: the built-in `tt_framework` takes the kernel's 16th; `tt_` names are reserved); a value is a string (at most 64 characters), a number, a boolean or nothing; `type` `"string"`, `"number"` or `"bool"` is a display hint |
 | Command args | an optional JSON object of at most 2 KB |
 | Command answer | at most 200 KB, scrubbed of the settings' keys and tokens |
-| Command calls | owners only; the backend takes 30 a minute per explorer user and 60 per server, the kernel runs 30 a minute, each with a 10 s deadline |
+| Command calls | `fleet:debug` only; the backend takes 30 a minute per explorer user and 60 per server, the kernel runs 30 a minute, each with a 10 s deadline |
 | Stream sample | at most 16 KB of JSON (bigger samples are dropped and counted); `points`: `{ points: [{ x, y, z, label?, color? }] }`, `color` a CSS colour |
 | Getters and samplers | run on kernel threads under pcall with a short deadline: keep them cheap and never yield |
 
@@ -86,7 +86,7 @@ backend) a server answers within seconds; else at its next heartbeat (up to 30 s
 ## Safety rules
 
 - **Commands must be read-only.** That is your promise: the kernel can't check what a handler does. The explorer labels
-  them game-defined, and only owners can run them. Review a command like any owner-only code: no kicks, no data writes,
+  them game-defined, and only `fleet:debug` holders can run them. Review a command like any admin-only code: no kicks, no data writes,
   no grants.
 - **No personal data in columns.** Column values are stored with the server row in the backend's database. Never put
   player names, UserIds or anything personal in one; game state only (map, round, mode, counts).
@@ -94,18 +94,18 @@ backend) a server answers within seconds; else at its next heartbeat (up to 30 s
   keeps the last 120 s per server (bounded in size), never writes them to disk, a log or the event bus, and drops them
   the moment the server closes or is lost. The explorer keeps them in the page only.
 - Command args are audited by size only, never their values. Answers are never stored or logged.
-- The routes that run commands, watch servers and read streams or the live map need the `fleet:debug` permission (owners
-  have it; [Permissions](backend-operations.md#permissions)); a viewer sees the Fleet columns.
+- The routes that run commands, watch servers and read streams or the live map need the `fleet:debug` permission (the admin
+  role has it; [Permissions](backend-operations.md#permissions)); a user with only the viewer role sees the Fleet columns.
 
 ## Routes
 
-| Route | Role | What |
+| Route | Needs | What |
 |---|---|---|
-| `POST /v1/fleet/servers/<JobId>/commands` | owners | `{ op: "game.<name>", args? }`, taken only when that server declared the command (else 400) |
-| `GET /v1/fleet/servers/<JobId>/streams?since=<t>` | owners | `{ declared: { streams, commands }, frames: [{ t, s }] }`, oldest first |
-| `POST /v1/fleet/live-map/watch` | owners | the `/live` page is open (sent every 20 s; lapses after 60 s) |
-| `GET /v1/fleet/live-map` | owners | each live server's latest positions frame of the last 15 s |
-| `GET /v1/fleet/columns` | owners, viewers | the declared columns of the live servers |
+| `POST /v1/fleet/servers/<JobId>/commands` | `fleet:debug` | `{ op: "game.<name>", args? }`, taken only when that server declared the command (else 400) |
+| `GET /v1/fleet/servers/<JobId>/streams?since=<t>` | `fleet:debug` | `{ declared: { streams, commands }, frames: [{ t, s }] }`, oldest first |
+| `POST /v1/fleet/live-map/watch` | `fleet:debug` | the `/live` page is open (sent every 20 s; lapses after 60 s) |
+| `GET /v1/fleet/live-map` | `fleet:debug` | each live server's latest positions frame of the last 15 s |
+| `GET /v1/fleet/columns` | `explorer:read` | the declared columns of the live servers |
 | `POST /v1/fleet/streams` | game key | the kernel's samples (at most 64 KB and 32 frames a post, 90 posts a minute per server) |
 
 The wire format (heartbeat fields `xh`, `xd`, `cv`) is in the backend README's
