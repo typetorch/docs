@@ -70,6 +70,13 @@ approving. You finish with a numbered "What you need to do" list that tells them
 9. **No CI for the game, ever** (the owner's rule: hosted CI is a supply-chain risk). Don't add `.github/workflows`,
    actions, or any hosted CI to the game repo, and don't suggest them. Builds, cloud tests and deploys run on the user's
    machine. (TypeTorch's own packages are released by tag-triggered workflows; that is not a pattern for games.)
+10. **Never pass the override flags on your own:** `--replace-live`, `--force-data`, `--revoke-now` or `--force`, on
+    any `typetorch` command, in a command you run (where rule 2 allows one) or in a command you hand the user. Use one
+    only when the owner asks for that exact flag in this conversation. Each one skips a guard: deploying over a live build the
+    checkout doesn't contain, running code older than migrated player data, revoking a signing key before servers have
+    the new one, or a dirty/dev build on prod and a deploy without a durable head. When a command refuses, report the
+    refusal and its reason to the user ([Operating a live game](../guides/operating-a-live-game.md#recovery)); don't
+    retry with the flag.
 
 ## Step 1: Detect
 
@@ -418,6 +425,13 @@ left in the payload fails `typetorch build` with "the payload may hold only Fold
 ### 4.3 Swap-safety pass (every module)
 
 Every module must be stoppable and restartable: a deploy stops it and starts a fresh copy in the same server.
+
+**Deploys land mid-play, on purpose.** TypeTorch exists so updates ship while players are playing, with no "wait for
+the round to end", no maintenance windows and no between-round update slots. Never add any of those, never delay,
+queue or batch swaps "until a safe moment", and never suggest restarting servers to apply an update. When something
+breaks across a swap, make that module swap-safe (the rules below: persist, resume, idempotent joins); that is the fix.
+A swap-hold API, if one exists, is an opt-in for rare edge cases the game owner asks for by name (e.g. a single
+cutscene that can't resume); never add it by default or as a shortcut around swap-safety.
 
 1. **Everything in the trove:** `this.trove.connect(signal, fn)`, `this.trove.add(instance)`,
    `this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`. **No cleanup touches a
