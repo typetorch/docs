@@ -148,10 +148,11 @@ protection.
 ### Two-phase key rotation
 
 `typetorch keys rotate` changes the main signing key without a gap:
-1. **Phase 1** adds the new key next to the old one in the key asset, waits for servers to pick it up, and re-signs
-   the live heads and the settings record with the new key.
-2. **Phase 2:** once Roblox moderation has approved the key asset, `keys rotate --finish` re-signs anything that
-   changed meanwhile and revokes the old key.
+1. **Phase 1** (`keys rotate`) adds the new key next to the old one in the key asset and waits for Roblox moderation to
+   approve it. Not approved yet means nothing else changed: run `keys rotate` again later. Then it waits for servers to
+   pick the key up and re-signs the live heads and the settings record with it.
+2. **Phase 2** (`keys rotate --finish`), once every prod re-sign has its second approval, re-signs anything left, checks
+   the live heads and settings and revokes the old key.
 
 `keys rotate --revoke-now` is for a **leaked** key. It revokes at once, and servers may refuse the current heads and
 settings until they are re-signed, so expect a short window where some servers can't verify the head. See
