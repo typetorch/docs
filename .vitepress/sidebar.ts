@@ -189,6 +189,7 @@ export const DEPLOY: DefaultTheme.SidebarItem = {
 export const OPERATE: DefaultTheme.SidebarItem = {
 	text: "Operate",
 	items: [
+		{ text: "Operating a live game", link: "/guides/operating-a-live-game" },
 		{ text: "Live servers and alerts", link: "/guides/fleet-and-alerts" },
 		{ text: "Live debug", link: "/guides/live-debug" },
 		{ text: "The explorer", link: "/guides/explorer" },

@@ -65,6 +65,7 @@ Key facts for agents:
 
 ## Operate (the self-hosted backend)
 
+- [Operating a live game](https://www.typetorch.dev/guides/operating-a-live-game): deploys land mid-play by design, expand/contract for message and TeleportData formats, kernel updates during Team Create (--base published), what Migrate does to players, save before send, the live-head guard (--replace-live), one-way deploys and the data floor (--force-data), two-phase key rotation, recovery commands
 - [Live servers and alerts](https://www.typetorch.dev/guides/fleet-and-alerts): kernel heartbeats (every 30 s), reports and alerts to the backend (typetorch backend setup / run), typetorch servers/report/alerts, alert codes, backend alerts (and queue_bucket_down, queue_file_bad on the main server of an ingest queue), the deploy history, webhooks, error logs and drop rules, budget view, remote debug, Roblox server logs, server location, debug bundles, debugging endpoints (GET /v1/fleet/servers, POST /v1/sql)
 - [Live debug](https://www.typetorch.dev/guides/live-debug): game-declared commands, streams and Fleet columns, limits, the server's Game and Live map tabs, the all-servers live map (/live), safety rules, routes
 - [The explorer](https://www.typetorch.dev/guides/explorer): the backend's web app: sign in (API key, Roblox, typetorch.dev) and roles, every page by sidebar group, the filter bar, command palette, compare and explain, deploy markers, saved queries, Roblox parity
