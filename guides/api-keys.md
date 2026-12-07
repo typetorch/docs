@@ -38,13 +38,14 @@ From the game folder, with an admin API key in its `.env` (`TYPETORCH_ADMIN_TOKE
 bun run typetorch apikeys create standard-bot --role support --expires 365d
 bun run typetorch apikeys create claude-mcp --role viewer --expires 90d
 bun run typetorch apikeys list            # id, name, roles, permissions, expires, last used, revoked
+bun run typetorch apikeys regenerate standard-bot --keep-old 24   # a new key; the old one works 24 more hours
 bun run typetorch apikeys revoke a1b2c3d4e5
 bun run typetorch roles list              # the roles and their permissions
 bun run typetorch users list              # Roblox users, their roles and source
 ```
 
 - `create` prints the key once, with "Store it now: it is not shown again". Put it straight into the tool's secret
-  store or environment. Lost it? Revoke it and create another.
+  store or environment. Lost it? [Regenerate it](#regenerate-a-key).
 - `--json` returns it in `key`, so a script can pipe it into a secret store without it ever showing on screen:
   `bun run typetorch apikeys create standard-bot --role support --expires 1y --json | jq -r .key | <your secret store's set command>`.
 - `--expires` takes days or years: `90d`, `365d`, `1y` (1 to 3650 days). Without it the key never expires.
@@ -55,6 +56,19 @@ bun run typetorch users list              # Roblox users, their roles and source
 - Rotating the fleet or admin key, and getting back in without one:
   [Rotate a key](backend-operations.md#rotate-a-key), [Locked out](backend-operations.md#locked-out).
 
+### Regenerate a key
+
+A key is shown once. If it is lost or leaked, `apikeys regenerate <id|name>` replaces it with a new key that has the same
+name, roles and expiry (and a new id), printed once.
+
+- The old key stops at once. `--keep-old <hours>` (0 to 168) keeps it working that much longer, so you can switch over first;
+  it never outlives its own expiry. If it leaked, leave `--keep-old` out.
+- Explorer sessions and app tokens made with the old key end when it does.
+- The key in your own `TYPETORCH_ADMIN_TOKEN` needs `--keep-old` of at least 1: put the new key in `.env` before the old one
+  stops.
+- For the game servers' fleet key, use `bun run typetorch backend setup --new-key` instead: it also gives the servers the new
+  key.
+
 ### Over HTTP
 
 The same over HTTP (permission `access:manage`):
@@ -62,11 +76,12 @@ The same over HTTP (permission `access:manage`):
 | Request | Answer |
 |---|---|
 | `POST /v1/admin/keys` `{ name, roles, expiresDays? }` (a single `role` string is still accepted) | `201` with `key` only here, once |
-| `GET /v1/admin/keys` (`?all=1`: revoked too) | `{ keys: [{ id, name, roles, permissions, role, scopes, createdAt, createdBy, expiresAt, lastUsedAt, revokedAt, origin?, about? }] }`, never a hash or secret |
+| `GET /v1/admin/keys` (`?all=1`: revoked too) | `{ keys: [{ id, name, roles, permissions, role, scopes, createdAt, createdBy, expiresAt, lastUsedAt, revokedAt, origin?, about?, replacedBy? }] }`, never a hash or secret |
 | `PATCH /v1/admin/keys/{id}` `{ roles }` | changes its roles |
+| `POST /v1/admin/keys/{id}/regenerate` `{ keepOldHours? }` (0 to 168, default 0) | `201` like create, with the new `id` and `key` (only here, once) and `replaced: { id, name, stopsAt }`; `409` when it is revoked, expired or already regenerated |
 | `DELETE /v1/admin/keys/{id}` | `{ ok: true, id, revokedAt }` |
 
-You can only give a key permissions you hold yourself, and you can't revoke or edit the key you call with. The last key or
+You can only give a key permissions you hold yourself, and you can't revoke or edit the key you call with (regenerating it needs `keepOldHours` of at least 1). The last key or
 user with `access:manage` can't be removed (409).
 
 ## Keys from the environment
@@ -168,5 +183,5 @@ environment aren't limited by it either.
 
 Every `players:read` request writes an [audit](security.md#the-backend) row (action `players.read`): the key's id, name and roles, the route template
 (`/v1/players/by-uid/:uid/events`), the status, the time and the client's IP. It never holds the UserId (more people can
-read the audit log than the data), only a count of pids. Creating, changing and revoking keys are audited too
-(`keys.create`, `keys.update`, `keys.revoke`, never the secret), and so are role and user changes (`roles.*`, `users.*`). Other uses of a key only update its `last used` time (at most once a minute).
+read the audit log than the data), only a count of pids. Creating, changing, regenerating and revoking keys are audited too
+(`keys.create`, `keys.update`, `keys.regenerate`, `keys.revoke`, never the secret), and so are role and user changes (`roles.*`, `users.*`). Other uses of a key only update its `last used` time (at most once a minute).
