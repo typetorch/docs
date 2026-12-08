@@ -443,8 +443,8 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
 2. **No module-level state or side effects.** Constants may stay. Per-generation state goes on the instance. State that
    must survive a swap goes in `this.ctx.persist("key.v1", () => init)`, plain data only (tables, Maps, Sets of
    strings, numbers, booleans, Players); never functions, class instances, Promises, threads, connections, charm atoms
-   or Instances the generation made (framework 0.7.6+ makes these a compile error naming the field; fix the leak, never
-   cast it away). Version the key. Per-player maps (cooldowns, states, sessions):
+   or Instances the generation made (framework 0.7.6+ makes functions, class instances, Promises, threads and
+   connections a compile error naming the field; fix the leak, never cast it away). Version the key. Per-player maps (cooldowns, states, sessions):
    `this.ctx.playerState("key.v1", (player) => init)` (`get`/`set`/`has`/`delete`, persisted, removed on a real leave).
    **`this.ctx` and `Dependency<T>()` only from `onInit` on:** a field initializer
    (`private state = this.ctx.persist(...)`) or a constructor fails, because `ctx` is attached after construction.

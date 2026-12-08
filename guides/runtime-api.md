@@ -175,7 +175,7 @@ Modules > State > persist, `__playerState`.
 
 ```ts
 onStart() {
-	this.ctx.connect(Players.PlayerAdded, (player) => this.greet(player));
+	this.ctx.connect(Players.PlayerRemoving, (player) => this.saveScore(player));
 	this.ctx.spawn(() => {
 		while (true) {
 			task.wait(30);
@@ -189,7 +189,8 @@ onStart() {
 Framework 0.7.6+. `ctx.connect(signal, fn)`, `ctx.spawn(fn)` and `ctx.delay(seconds, fn)` are `Connect`,
 `task.spawn` and `task.delay` that stop when the module stops. A `while (true)` loop in `ctx.spawn` can't outlive a
 swap. Each returns a function that ends it early. They do the same job as `this.trove.connect(...)` and
-`this.trove.add(task.spawn(...))`.
+`this.trove.add(task.spawn(...))`, and a finished thread leaves the module's list, so a module that spawns all day
+doesn't grow it.
 
 ## Devs and roles
 

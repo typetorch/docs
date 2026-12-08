@@ -133,13 +133,13 @@ bun run typetorch build
 
 The template's versions are behind. Its `bun.lock` installs these, not the newest on npm:
 
-| Package | The template installs | npm (2026-11-16) |
+| Package | The template installs | npm (2026-12-08) |
 |---|---|---|
-| `@typetorch/framework` | 0.5.0 | 0.7.2 |
-| `@typetorch/kernel` | 0.5.1 | 0.5.7 |
-| `@typetorch/cli` | 0.9.1 | 0.19.0 |
+| `@typetorch/framework` | 0.5.0 | 0.7.7 |
+| `@typetorch/kernel` | 0.5.1 | 0.5.10 |
+| `@typetorch/cli` | 0.9.1 | 0.20.0 |
 | `@typetorch/transformer` | 0.2.1 | 0.3.2 |
-| `@typetorch/dev-server` | 0.2.3 | 0.3.3 |
+| `@typetorch/dev-server` | 0.2.3 | 0.4.0 |
 
 Many commands in these docs need a newer CLI (`typetorch serve` needs 0.11+), live reload in Studio needs kernel
 0.5.4+, and step 8 publishes the kernel from `node_modules/@typetorch/kernel`. So update before step 8:
