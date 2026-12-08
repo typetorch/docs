@@ -99,7 +99,8 @@ Before/after code for every pattern: https://github.com/typetorch/docs/blob/main
      TopbarPlus, anything that connects or makes GUIs when required) stepped from the trove or loaded once outside the
      payload; looped animations and cutscenes persisted and resumed after a swap; `TypeTorch.onSwapOut` (runs before
      any cleanup) for last-resort saves; no module-level state (instance fields, or
-     `this.ctx.persist("key.v1", () => init)` with plain data only; per-player maps via
+     `this.ctx.persist("key.v1", () => init)` with plain data only, a compile error otherwise on framework 0.7.6+; a
+     place library's session handles via `this.ctx.persistUnchecked`; per-player maps via
      `this.ctx.playerState("key.v1", init)`, removed on a real leave); players via `onPlayerAdded(player, playerTrove)` /
      `observePlayers`, idempotent (persisted set for one-time effects), real leaves via
      `this.trove.connect(Players.PlayerRemoving, …)`; tags/characters via `observeElement` or `@rbxts/observers`

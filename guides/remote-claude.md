@@ -70,8 +70,8 @@ Useful flags: `--branch <name>`, `--max-prompts <n>` (default 50), `--no-deploy`
 not edit), `--code-ttl <minutes>` (default 180), `--model <name>`, `--max-budget-usd <n>` (a cap per run on Claude Code's
 own cost estimate), `--cli <entry>` (the TypeTorch CLI used for deploys), `--env-file <path>`, `--repo <dir>`,
 `--port <n>`, `--no-install` (no `bun install` in a fresh worktree), `--no-clipboard`, `--no-announce` (local testing),
-`--no-tunnel` (no Cloudflare tunnel, for a local client only; what `serve --claude` uses), and, in dev-server 0.4.0
-(not on npm yet), `--deploy-branch <b>` (where Deploy goes: a dev-channel branch; default the session's branch).
+`--no-tunnel` (no Cloudflare tunnel, for a local client only; what `serve --claude` uses), and, in dev-server 0.4.0+,
+`--deploy-branch <b>` (where Deploy goes: a dev-channel branch; default the session's branch).
 Terminal commands while it runs: `code`, `users`, `revoke <userId>`, `rotate`, `status`, `cancel <promptId>`, `quit`.
 
 It also runs in Docker (locally or as a Coolify app): the dev-server repo's `Dockerfile` and `compose.yaml`, with the
@@ -137,12 +137,9 @@ The TypeTorch Studio plugin has a **Claude** button that opens the same chat in 
 bun run typetorch serve --claude
 ```
 
-**Versions.** serve from CLI 0.12.2+ starts remote-claude with `--deploy-branch`, which only `@typetorch/dev-server`
-0.4.0 knows. 0.4.0 is not on npm yet (npm has 0.3.3, which exits with `unexpected argument`): until it is, set
-`TYPETORCH_DEV_SERVER` in the environment to a checkout's entry, for example
-`TYPETORCH_DEV_SERVER=../dev-server/src/index.ts` (run with Bun; the path is relative to the game folder) for a
-[typetorch/dev-server](https://github.com/typetorch/dev-server) checkout next to the game, with `bun install` run in
-it. Apply, Deploy to dev and the per-dev worktrees below are dev-server 0.4.0.
+**Versions.** serve from CLI 0.12.2+ starts remote-claude with `--deploy-branch`, which `@typetorch/dev-server` 0.4.0+
+knows (0.3.3 exits with `unexpected argument`). Update it with `bun add -d @typetorch/dev-server@latest`. Apply,
+Deploy to dev and the per-dev worktrees below are dev-server 0.4.0.
 
 - serve runs remote-claude on this machine without a tunnel
   (`remote-claude --no-tunnel --no-announce --no-clipboard --deploy-branch <serve's --dev-branch>`) and pairs with it
@@ -150,7 +147,9 @@ it. Apply, Deploy to dev and the per-dev worktrees below are dev-server 0.4.0.
   finds it through `.typetorch/remote-claude.session.json`). serve doesn't restart it when it exits: read
   `serve logs`, then `serve restart claude`.
 - `--claude-users <ids>`: the Roblox user ids allowed (remembered). Without it, the owners in `typetorch.json`. Studio
-  prompts as the Roblox user it runs as.
+  prompts as the Roblox user it runs as. A remote Studio prompts as the user bound to its pairing link:
+  `typetorch serve pair --claude-user <their id or username>` (CLI 0.20+ looks a username up on Roblox). Without it
+  the device gets no Claude tab.
 - **Code mode only.** Live mode works only from the in-game tab: Studio's Live pill says so. Claude edits a copy of
   the branch, then the tab shows a card with the summary and the changed files:
   - **Apply** puts the change into the checkout serve's Rojo syncs to Studio, uncommitted, so you review and commit it

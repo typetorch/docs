@@ -176,10 +176,15 @@ From the game folder, with an admin API key (`TYPETORCH_ADMIN_TOKEN`) in `.env` 
 | `typetorch apikeys edit <id> --role <role>[,<role>]` | replace a key's roles |
 | `typetorch apikeys regenerate <id\|name> [--keep-old <hours>]` | a new key with the same name, roles and expiry; prints it once |
 | `typetorch apikeys revoke <id>` | revoke a key at once |
-| `typetorch roles list` | the roles and their permissions |
+| `typetorch roles list` | every role, its permissions and how many keys and users hold it, then every permission in words |
+| `typetorch roles create <name> --permissions <perm>[,<perm>] [--description <text>]` | a custom role |
+| `typetorch roles edit <name> [--permissions ...] [--description ...]` / `roles delete <name>` | change a role's permissions (replaced) or description; not `admin` or `fleet` / delete a custom role no key or user holds |
 | `typetorch users list` | the users, their roles and source |
-| `typetorch users add <userId> --role <role>[,<role>]` | add a Roblox user |
-| `typetorch users remove <userId>` | remove one; ends their sessions |
+| `typetorch users add <UserId\|username> --role <role>[,<role>] [--note <text>]` | add a Roblox user |
+| `typetorch users edit <UserId\|username> [--role ...] [--note ...]` | change a user's roles or note |
+| `typetorch users remove <UserId\|username>` | remove one; ends their sessions |
+
+A username is looked up on the backend, which only knows players who joined the game: pass the UserId for anyone else.
 
 ```sh
 bun run typetorch apikeys create claude-mcp --role viewer --expires 90d

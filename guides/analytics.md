@@ -99,8 +99,18 @@ pid, and the pid maps to the player's UserId (your DataStore link and your serve
 [Privacy](#privacy-and-right-to-erasure)), so every row, recording and feedback text can be traced to a Roblox account.
 The join row has the player's country, locale, account age, membership, policy flags, friends in the server and join
 data; the device row their device and screen size. The extended recording (framework 0.7.2, plans/36) stores the
-game's on-screen UI as drawn: usernames and display names (the player's and other players') wherever your UI shows
-them, and the text typed into TextBoxes (no privacy filters). Feedback rows keep the text the player wrote.
+game's on-screen UI as drawn. Since framework 0.7.6 it filters three things:
+
+- **TextBoxes** record an empty text, never what the player typed. Set the attribute `TTRecordText = true` on a box or
+  an ancestor to record its text.
+- **`TTPrivate = true`** on an element or an ancestor (a Folder or the ScreenGui too) blanks every text inside, labels
+  included. It wins over `TTRecordText`.
+- **Players' names:** in every recorded text, the Name and DisplayName of each player in the server (3+ characters,
+  exact match) become `@player`.
+
+Other text your UI draws (chat you render yourself, bios, codes shown in labels) is recorded as shown: mark that UI
+`TTPrivate`. The recording also keeps UI element names (left out inside `TTPrivate`, or when a name holds a player's
+name or UserId). Feedback rows keep the text the player wrote.
 
 **Not collected:** Roblox chat messages (CoreGui, which the recorders don't see). The first-ever session recording
 logs no keys while a TextBox or the chat has focus, and error texts have player names replaced with `<player>`.

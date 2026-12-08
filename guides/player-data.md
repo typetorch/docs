@@ -16,8 +16,8 @@ old generation, and the new one would load every profile again while the old ses
 1. **The library lives in the place, outside the payload** (for example `ServerStorage.Packages.ProfileStore`), and a
    small Script in the place, `DataHost`, requires it first. So the library, its open sessions and its background work
    survive every swap.
-2. **Session handles live in `persist`**, keyed by `UserId`. The next generation re-attaches to them instead of loading
-   again.
+2. **Session handles live in `persistUnchecked`**, keyed by `UserId`. The next generation re-attaches to them instead
+   of loading again.
 3. **Load on join, release on a real leave.** `onPlayerAdded` replays everyone after a swap, so it reuses a live
    session. Release only on `Players.PlayerRemoving`, never on a swap.
 4. **Library calls that write run where a deploy can't stop them:** starting or loading a session, `Save()`, ending or
@@ -46,8 +46,11 @@ A job runs on a thread no deploy stops (DataHost's, or the kernel's). A job may 
 queued it has stopped, so it uses only the library, `persist` tables and Roblox APIs (never a module's trove or
 `this`).
 
-`persist` normally takes plain data only. Handles from a library in the place are the exception: they don't belong to
-a generation. Never store your own functions in them, and connect to their signals through a trove.
+`persist` takes plain data only, and since framework 0.7.6 the compiler rejects a profile or a store in it. Handles from
+a library in the place are the exception: they don't belong to a generation. Keep them with `persistUnchecked`
+(framework 0.7.7+), which is `persist` without that check and the same store, so the same key keeps the open sessions
+([Runtime API](runtime-api.md#state-that-survives-swaps)). On a framework before 0.7.6, use `persist`. Never store
+your own functions in them, and connect to their signals through a trove.
 
 ## Two ways to run the jobs
 
@@ -185,7 +188,7 @@ function profileStore(): ProfileStoreModule | undefined {
 	return library;
 }
 
-/** Lives in persist: the library, the store and one open session per player for the whole server life. */
+/** Lives in persistUnchecked: the library, the store and one open session per player for the whole server life. */
 interface Sessions {
 	library?: ProfileStoreModule;
 	store?: Store<PlayerData>;
@@ -199,7 +202,7 @@ export class DataService extends Module implements OnInit, OnPlayerAdded {
 	private sessions!: Sessions;
 
 	onInit() {
-		this.sessions = this.ctx.persist<Sessions>("data.sessions.v1", () => ({ profiles: new Map(), starting: new Set() }));
+		this.sessions = this.ctx.persistUnchecked<Sessions>("data.sessions.v1", () => ({ profiles: new Map(), starting: new Set() }));
 		this.sessions.starting ??= new Set(); // sessions kept by an older build of this service (same key: they're open)
 		this.sessions.library ??= profileStore();
 		if (!this.sessions.store) {
@@ -308,7 +311,7 @@ generation, so a change made just before a swap is not lost.
   `import type` from them: a value import would require a second copy of the library inside the payload.
 - A function the library calls with a dot (`ProfileStore.New`) needs `this: void` in its interface. Without it
   roblox-ts emits `ProfileStore:New(...)`, and ProfileStore fails with `Invalid or missing "store_name"`.
-- **Changing what you keep in `persist`:** keep the key while sessions are open under it (a new key would load every
+- **Changing what you keep in `persistUnchecked`:** keep the key while sessions are open under it (a new key would load every
   profile again). Fill new fields in when they're missing, like `starting` and `library` above.
 
 **With option B** ([`TypeTorch.runDetached`](#two-ways-to-run-the-jobs), kernel 0.3.8+), two changes: DataHost without
@@ -458,7 +461,7 @@ function profileService(): ProfileServiceModule | undefined {
 	return library;
 }
 
-/** Lives in persist: the library, the store and one loaded profile per player for the whole server life. */
+/** Lives in persistUnchecked: the library, the store and one loaded profile per player for the whole server life. */
 interface Sessions {
 	library?: ProfileServiceModule;
 	store?: Store<PlayerData>;
@@ -472,7 +475,7 @@ export class DataService extends Module implements OnInit, OnPlayerAdded {
 	private sessions!: Sessions;
 
 	onInit() {
-		this.sessions = this.ctx.persist<Sessions>("data.sessions.v1", () => ({ profiles: new Map(), loading: new Set() }));
+		this.sessions = this.ctx.persistUnchecked<Sessions>("data.sessions.v1", () => ({ profiles: new Map(), loading: new Set() }));
 		this.sessions.library ??= profileService();
 		if (!this.sessions.store) {
 			// Your live store name on prod, another one on dev branches.
@@ -607,7 +610,7 @@ within 30 s.
   `LoadProfileAsync`): a new name or key format starts every player from scratch. Pick a dev name only for non-prod
   channels: `TypeTorch.channel === "prod" ? "<live name>" : "<live name>_dev"`. A name chosen by
   `RunService.IsStudio()` doesn't tell a dev branch from prod.
-- `ProfileService.GetProfileStore(...)` at module top level moves into `onInit`, kept in `persist` (a second store
+- `ProfileService.GetProfileStore(...)` at module top level moves into `onInit`, kept in `persistUnchecked` (a second store
   object for the same name would load profiles this server already has).
 - `Players.PlayerAdded.Connect` becomes `onPlayerAdded`; `Players.PlayerRemoving` releases through a job (DataHost or
   `runDetached`).

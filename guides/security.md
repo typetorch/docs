@@ -55,8 +55,14 @@ What stays open, by design or for now:
   copy (say, from before you revoked someone). Running servers refuse a lower seq; a server that starts meanwhile takes
   the old copy until the next write. If you suspect it, write again (`typetorch access push` gives a new seq) and check
   `typetorch settings status`.
-- The fleet API key in the settings record (`backend.key`) is readable by any server code in your universe, as the old
-  ConfigService keys were. It only writes; never put a key that can read there.
+- The fleet API key in the settings record (`backend.key`) is readable by any server code in your universe, and by
+  any Open Cloud key with DataStore read. It only writes; never put a key that can read there. With CLI 0.20+, move it
+  to the Roblox Secrets Store so the record only names it ([Settings](settings.md#tokens-in-the-roblox-secrets-store)).
+- **Reserved servers' branch records** (`private/<id>` in the DataStore) say which branch a reserved server boots. From
+  kernel 0.5.10, the kernel adds an HMAC to each one, made with a private record key that `typetorch kernel deploy` (CLI 0.20+) bakes
+  into the place, and a reserved server follows a non-default branch or a pin only when that check passes. A place
+  deployed with an older CLI has no key: its reserved servers trust the record as before, with a warning in the
+  server log. Run `typetorch kernel deploy` to bake it.
 - **Cross-server messages** (`TypeTorch.messaging`): the sender tags (JobId, branch, channel) are for routing, not
   proof. Anything that can publish to your universe's MessagingService can forge them; check what a message asks for.
 
@@ -115,6 +121,7 @@ kernels or frameworks ship it to every client as before (still gated on the serv
 |---|---|---|
 | Open Cloud API key(s) | the game repo's `.env` (gitignored; CLI 0.9), or the real environment | in git, in chat, in an issue, in a screenshot, given to an agent |
 | Signing key files | `~/.config/typetorch/keys/<universeId>.key` and `.fallback.key` | inside any git work tree (the CLI refuses), copied to another machine you don't control |
+| Private record key (CLI 0.20+) | `~/.config/typetorch/keys/<universeId>.private-record.key`, and baked into the place by `typetorch kernel deploy` (server only) | in git or a DataStore; `kernel deploy --rotate-private-key` makes a new one |
 | Admin API key (`TYPETORCH_ADMIN_TOKEN`) | the game repo's `.env`, and the backend's environment for the first one | anywhere a game server or a client can read it |
 | Mobile app tokens (`ttm_...`) and the mobile app's Open Cloud key | the phone's secure storage. The backend keeps only a SHA-256 of each mobile token | in git, in logs, in a game, or on a backend (the app's key goes only to `apis.roblox.com`) |
 | A tool's API key (`ttk_...`), including an MCP client's | the one tool that uses it (its secret store or environment) | in a game server, a client, or a shared chat |
@@ -144,9 +151,12 @@ kernels or frameworks ship it to every client as before (still gated on the serv
 - The control API listens on `127.0.0.1` only. Every request needs `X-TypeTorch: 1`, a loopback `Host` and no `Origin`,
   and there is no CORS, so a web page can't call it. serve's children (rbxtsc, rojo, your `--with` scripts) get the
   CLI's minimal environment, without keys; the hot asset jobs run inside serve with your keys.
-- `--remote` opens a gateway (`127.0.0.1:34890`) behind a public tunnel. Only a paired device gets in: a one-time code
-  (15 minutes; 5 wrong codes lock pairing until a new code), then a device token kept hashed in
-  `.typetorch/serve-remote.json`, valid 30 days or until `serve unpair`. A remote Studio syncs code read-only (never
+- `--remote` opens a gateway (`127.0.0.1:34890`) behind a public tunnel, shared by every project's serve on the PC
+  (the serve hub, CLI 0.20+). Only a paired device gets in: a one-time code (15 minutes; 5 wrong codes in a row drop
+  every waiting code), then a device token kept hashed in `~/.config/typetorch/serve-devices.json`, valid 30 days or
+  until `serve devices revoke`. A device reaches only the projects it was granted. Local serves register with the hub
+  using a per-user secret (`~/.config/typetorch/serve-hub.secret`, 0600), so other users on the PC can't add projects
+  or make codes. A remote Studio syncs code read-only (never
   Rojo's `write` or `open`), and its hot asset buttons upload with **your** keys and deploy only to the dev branch.
   Pair only people you would give that to.
 - `--claude` lets the Roblox users in `--claude-users` (default: the owners in `typetorch.json`) prompt Claude Code on

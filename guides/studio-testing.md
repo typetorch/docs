@@ -6,9 +6,9 @@ itself: no Connect button, and a save reaches a running playtest without Stop + 
 
 - Needs kernel 0.3.1+ in `node_modules/@typetorch/kernel` for the local payload, and **kernel 0.5.4+** for live reload
   in a playtest. CLI 0.11+ for `typetorch serve` (0.12+ for the `--remote` tunnel and pairing link, 0.12.2+ for the
-  `live` script default and Rojo's restarts below, 0.15+ for the hot asset Diff). The template's `@typetorch/cli`
-  range (`^0.9.1`) stays on 0.9.x: `bun add -d @typetorch/cli@latest` gets the current release. Studio plugin 0.7.1 is
-  the latest release.
+  `live` script default and Rojo's restarts below, 0.15+ for the hot asset Diff, 0.20+ for the serve hub). The
+  template's `@typetorch/cli` range (`^0.9.1`) stays on 0.9.x: `bun add -d @typetorch/cli@latest` gets the current
+  release. Studio plugin 0.7.3 is the latest release.
 - Deploy messages never reach Studio playtests, so Studio doesn't follow your deploys. The kernel mounts your compiled
   code straight from `ServerStorage.TypeTorchDev.Payload`, which Rojo syncs.
 
@@ -140,32 +140,54 @@ game:GetService("ServerStorage"):SetAttribute("TypeTorchReconnect", os.time())
 
 ## A Studio on another machine
 
-`bun run typetorch serve --remote` lets someone else's Studio sync from your machine:
+`bun run typetorch serve --remote` lets someone else's Studio sync from your machine. With CLI 0.20+, every project's
+serve on your PC shares one **serve hub**: one gateway and one tunnel, and one pairing per device.
 
-1. serve opens a gateway on `127.0.0.1:34890` (`--remote-port`) and a free Cloudflare quick tunnel to it (no account;
-   `cloudflared` is installed when it's missing).
-2. Once the tunnel answers, serve prints a **one-time pairing link** (valid 15 minutes): the tunnel URL with the code
-   after a `#`. `serve status` shows it again; `typetorch serve pair` makes a new one.
+1. The first `serve --remote` starts the hub in the background: a gateway on `127.0.0.1:34890` (`--remote-port`) and a
+   free Cloudflare quick tunnel to it (no account; `cloudflared` is installed when it's missing). Every later
+   `serve --remote`, in this repo or another game's, registers with the same hub.
+2. Once the tunnel answers, serve prints a **one-time pairing link** (valid 15 minutes) for this project. `serve status`
+   shows it again. `typetorch serve pair --projects <name,...>` (or `all`) makes a link for several projects; with
+   `--projects` alone you pick them from a list. Several links can wait at once.
 3. The other person pastes the link into the plugin's **Server** card and presses **Pair**. Their Studio stays paired
-   for 30 days (`serve devices` lists devices, `serve unpair --name <device>` or `--all` revokes them). **Use this
-   computer's serve** goes back.
+   with your PC for 30 days, for every project the link granted. Opening another granted project's place needs no
+   new pairing. **Use this computer's serve** goes back.
 
-- A quick tunnel's address changes when cloudflared restarts; serve then prints a new link. For a fixed address, run
-  your own named tunnel to `http://localhost:34890` and pass `--url https://<your tunnel>`; `--no-tunnel` opens none and
-  leaves `typetorch serve pair --url <it>` to you (the URL is remembered).
+Manage devices from your PC:
+
+```sh
+bun run typetorch serve devices                       # paired devices and their projects
+bun run typetorch serve devices grant <device> all    # or a list of project names
+bun run typetorch serve devices revoke <device>       # or --all; serve unpair does the same
+bun run typetorch serve hub status                    # the address, running projects and waiting codes
+bun run typetorch serve hub stop
+```
+
+- The hub exits 10 minutes after the last serve stops (`--idle-minutes`, 0 = never). Restarting one project's serve
+  keeps the hub, so the tunnel address stays. Its log is `~/.config/typetorch/serve-hub.log`.
+- A quick tunnel's address changes only when the hub restarts; each serve then prints a new link. For a fixed address,
+  run your own named tunnel to `http://localhost:34890` and pass `--url https://<your tunnel>`. `--no-tunnel` opens
+  none and leaves `typetorch serve pair --url <it>` to you (the URL is remembered). The serve that starts the hub picks
+  these settings; run `serve hub stop` to change them.
+- A project is named by `typetorch.json` `"project"`, or `<universeId>/<placeId>`. A device that isn't granted the open
+  place's project gets nothing from it. The plugin says so, with the `serve devices grant` command to run. When the
+  project is granted but its serve isn't running, the plugin says to start it.
 - A remote Studio syncs code read-only, reports its state and Output, and runs the Hot assets buttons (uploads with
   your keys, deploys only to the dev branch). It can't stop or restart serve, read serve's log or drive other Studios,
   and `typetorch studio ...` and the MCP tools never pick a remote Studio unless `--target` names it.
-- Every request but pairing needs that device's token (kept hashed in `.typetorch/serve-remote.json`). Five wrong codes
-  lock pairing until you make a new code.
+- Every request but pairing needs that device's token (kept hashed in `~/.config/typetorch/serve-devices.json`). Five
+  wrong codes in a row drop every waiting code until you make a new one.
+- **Older versions.** The hub pairing needs plugin 0.7.3+. With a CLI before 0.20 (no hub), plugin 0.7.3 keeps one
+  pairing per place and uses a paired serve only for the place it serves. Devices paired before the hub move into it
+  the first time that project's serve registers, and their tokens keep working.
 
 ## Claude in Studio
 
 `bun run typetorch serve --claude` also runs [remote-claude](remote-claude.md#from-studio) on this machine
 (no tunnel), and the plugin's **Claude** button opens a chat with Claude Code, like the in-game DEV > Claude tab.
 Code mode only: Claude edits a copy of your branch, and you **Apply** the change into this checkout (Rojo syncs it to
-Studio), **Deploy** it to the dev branch, or **Discard** it. With CLI 0.12.2+ this needs `@typetorch/dev-server` 0.4.0,
-which is not on npm yet (see [From Studio](remote-claude.md#from-studio)).
+Studio), **Deploy** it to the dev branch, or **Discard** it. With CLI 0.12.2+ this needs `@typetorch/dev-server` 0.4.0
+or later (see [From Studio](remote-claude.md#from-studio)).
 
 ## Don't publish that session
 

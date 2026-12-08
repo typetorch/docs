@@ -467,8 +467,10 @@ onInit() {
 `persist` keeps the same table for the server's whole life. Store plain data: tables, arrays, Maps and Sets of
 strings, numbers, booleans and Players. Never store functions, class instances, Promises, threads, connections, charm
 atoms or Instances the generation created: they keep the old code alive or get destroyed by its trove. Change the key
-(`"cooldowns.v2"`) when the shape changes. (Handles from a library that lives outside the payload are the one
-exception; see [Player data](../guides/player-data.md).)
+(`"cooldowns.v2"`) when the shape changes. Since framework 0.7.6 the compiler rejects functions, class instances,
+Promises, threads and connections in `persist` and `playerState`, naming the field. (Handles from a library that
+lives outside the payload are the one exception: they go in `persistUnchecked`, framework 0.7.7+; see
+[Player data](../guides/player-data.md) and [Runtime API](../guides/runtime-api.md#state-that-survives-swaps).)
 
 `this.ctx` and `this.trove` are attached right after the constructor, so `this.ctx.persist`, `this.ctx.playerState`
 and `Dependency<T>()` fail in a field initializer (`private state = this.ctx.persist(...)`) or a constructor. Declare
@@ -598,7 +600,8 @@ onStart() {
 }
 ```
 
-Anywhere else: `this.trove.add(task.spawn(() => { ... }))`.
+Anywhere else: `this.trove.add(task.spawn(() => { ... }))`, or `this.ctx.spawn(() => { ... })` (framework 0.7.6+),
+which ends with the module the same way.
 
 ### Rule 6: no `_G` or `shared`
 
@@ -630,6 +633,7 @@ After:
 
 ```ts
 this.trove.add(task.delay(5, () => this.respawnCoin(id)));
+// or, framework 0.7.6+: this.ctx.delay(5, () => this.respawnCoin(id));
 ```
 
 Replace the deprecated `spawn`, `delay` and `wait` with `task.*` while you are there.
@@ -827,7 +831,7 @@ it from plain data instead of restarting it (or telling the player to start agai
 ## 8. Player data
 
 Saving is game code; you pick the library. On TypeTorch the library must outlive the generations, so it lives in the
-place, its session handles live in `persist`, sessions load on join and are released on a real leave. Read
+place, its session handles live in `persistUnchecked` (`persist` on frameworks before 0.7.6), sessions load on join and are released on a real leave. Read
 [Player data](../guides/player-data.md) before you migrate any data code, and test it on a dev branch first.
 
 - Don't change store names, keys or the data format in the same step.

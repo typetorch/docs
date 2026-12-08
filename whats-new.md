@@ -14,21 +14,27 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 | Package | Version | Released |
 | --- | --- | --- |
-| [@typetorch/framework](https://www.npmjs.com/package/@typetorch/framework) | [0.7.5](#framework-075) | 2026-11-30 |
-| [@typetorch/kernel](https://www.npmjs.com/package/@typetorch/kernel) | [0.5.9](#kernel-059) | 2026-11-30 |
-| [@typetorch/cli](https://www.npmjs.com/package/@typetorch/cli) | [0.19.0](#cli-0190) | 2026-11-15 |
+| [@typetorch/framework](https://www.npmjs.com/package/@typetorch/framework) | [0.7.7](#framework-077) | 2026-12-08 |
+| [@typetorch/kernel](https://www.npmjs.com/package/@typetorch/kernel) | [0.5.10](#kernel-0510) | 2026-12-08 |
+| [@typetorch/cli](https://www.npmjs.com/package/@typetorch/cli) | [0.20.0](#cli-0200) | 2026-12-08 |
 | [@typetorch/transformer](https://www.npmjs.com/package/@typetorch/transformer) | [0.3.2](#transformer-032) | 2026-10-27 |
-| [@typetorch/dev-server](https://www.npmjs.com/package/@typetorch/dev-server) | [0.3.3](#dev-server-033) | 2026-10-22 |
-| Studio plugin | [0.7.1](#studio-plugin-071) | 2026-10-28 |
+| [@typetorch/dev-server](https://www.npmjs.com/package/@typetorch/dev-server) | [0.4.0](#dev-server-040) | 2026-12-08 |
+| Studio plugin | [0.7.3](#studio-plugin-073) | 2026-12-08 |
 
 ## Recent releases
 
 | Date | Package | Version | Highlights |
 | --- | --- | --- | --- |
+| 2026-12-08 | CLI | [0.20.0](#cli-0200) | API keys with roles; the `roles` and `users` commands ([#51](https://github.com/typetorch/cli/pull/51)) (+10 more) |
+| 2026-12-08 | Dev server | [0.4.0](#dev-server-040) | A worktree per dev in a local session: several devs use Claude at once; Apply runs one at a time per checkout (+7 more) |
+| 2026-12-08 | Framework | [0.7.7](#framework-077) | persistUnchecked: a named opt-out from the plain-data check ([#32](https://github.com/typetorch/framework/pull/32)) (+1 more) |
+| 2026-12-08 | Framework | [0.7.6](#framework-076) | **Breaking for builds** (shipped in a patch by mistake): `persist` and `playerState` reject functions, class instances, Promises, threads and connections at compile time. (+4 more) |
+| 2026-12-08 | Kernel | [0.5.10](#kernel-0510) | api:clientLogs: a player's client logs from the kernel's own client ([#23](https://github.com/typetorch/kernel/pull/23)) (+3 more) |
+| 2026-12-08 | Studio plugin | [0.7.3](#studio-plugin-073) | Pair Studio once per PC: with CLI 0.20's serve hub, one pairing covers every project the device is granted ([#18](https://github.com/typetorch/studio-plugin/pull/18)) (+1 more) |
 | 2026-11-30 | Framework | [0.7.5](#framework-075) | TypeTorch.reserveServer: a reserved server on this server's branch for the game's own teleport (kernel 0.5.9) (+1 more) |
 | 2026-11-30 | Kernel | [0.5.9](#kernel-059) | api:reserveServer: the game's own reserved servers boot this server's branch (+1 more) |
 | 2026-11-18 | Framework | [0.7.3](#framework-073) | Extended recording 0.7.3: UIGradient transparency / offset, UIScale text sizes, CanvasGroup group ([#26](https://github.com/typetorch/framework/pull/26)) (+2 more) |
-| 2026-11-15 | CLI | [0.19.0](#cli-0190) | backend migrate status: the to-basin 'sent' day state, finish lines for the Basin directions ([#45](https://github.com/typetorch/cli/pull/45)) (+2 more) |
+| 2026-11-16 | CLI | [0.19.0](#cli-0190) | backend migrate status: the to-basin 'sent' day state, finish lines for the Basin directions ([#45](https://github.com/typetorch/cli/pull/45)) (+2 more) |
 | 2026-11-15 | Framework | [0.7.2](#framework-072) | Extended recording: tt-ext-1 recorder, replay API, tt_extended_recording experiment ([#24](https://github.com/typetorch/framework/pull/24)) (+1 more) |
 | 2026-11-15 | Framework | [0.7.1](#framework-071) | Live debug: remoteDebug.command / stream and fleet.column (+4 more) |
 | 2026-11-15 | Kernel | [0.5.7](#kernel-057) | Live debug: send the declarations as xd, not x (x = 1 is the A/B experiment flag) (+2 more) |
@@ -38,17 +44,28 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 | 2026-11-07 | CLI | [0.18.0](#cli-0180) | notify tests: config rules, each request, key rotate order and failure paths, templates, pause/resume (+2 more) |
 | 2026-11-07 | Framework | [0.6.2](#framework-062) | Devtools: the DEV toggle sits in Roblox's top bar row (GuiService.TopbarInset), not on a game's top-left HUD |
 | 2026-11-07 | Framework | [0.6.1](#framework-061) | notifications: setOff(user, kinds), a player's switched-off kinds (prefs) (+4 more) |
-| 2026-11-07 | Framework | [0.6.0](#framework-060) | Analytics join row: the full join metadata (+2 more) |
-| 2026-11-04 | Framework | [0.5.7](#framework-057) | Command palette: drop the hotkey's k if it lands in the search box (+1 more) |
 | 2026-11-02 | CLI | [0.17.1](#cli-0171) | Pack keeps the compiler's header comment |
-| 2026-11-02 | CLI | [0.17.0](#cli-0170) | Declare --no-minify on build, upload and deploy (+1 more) |
-| 2026-11-02 | Kernel | [0.5.6](#kernel-056) | Devtools reach devs only: leave the framework's devtools off the shared client tree (+2 more) |
-| 2026-10-30 | CLI | [0.16.0](#cli-0160) | Maintenance release |
-| 2026-10-28 | Studio plugin | [0.7.1](#studio-plugin-071) | Remove run_luau from the plugin: it never runs code it receives |
 
 ## Framework
 
 `@typetorch/framework` on [npm](https://www.npmjs.com/package/@typetorch/framework), [releases on GitHub](https://github.com/typetorch/framework/releases), [reference](/reference/framework).
+
+### Framework 0.7.7 {#framework-077}
+
+*2026-12-08*
+
+- persistUnchecked: a named opt-out from the plain-data check ([#32](https://github.com/typetorch/framework/pull/32))
+- From now on, a type change that can break builds ships in a minor release (0.x.0), never a patch
+
+### Framework 0.7.6 {#framework-076}
+
+*2026-12-08*
+
+- **Breaking for builds** (shipped in a patch by mistake): `persist` and `playerState` reject functions, class instances, Promises, threads and connections at compile time. A game on `^0.7.5` that stores one stops compiling on its next install; nothing changes at runtime. Fix each error with [`persistUnchecked`](#framework-077) (0.7.7) for a value that must survive a swap, or keep plain data in `persist` ([Runtime API](/guides/runtime-api#state-that-survives-swaps))
+- Catch state that can't survive a hot-swap at compile time; ctx.connect / spawn / delay end with the module ([#31](https://github.com/typetorch/framework/pull/31))
+- Show UI element names in replays ([#28](https://github.com/typetorch/framework/pull/28))
+- Fix the 2026-12-06 framework audit findings ([#30](https://github.com/typetorch/framework/pull/30))
+- Secrets store: prefer a named Roblox secret over the inline tokens ([#29](https://github.com/typetorch/framework/pull/29))
 
 ### Framework 0.7.5 {#framework-075}
 
@@ -110,24 +127,18 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 - Command palette: Migrate all players to a new server
 - Command palette: Switch to dev branch; Player: Teleport to, Bring, Respawn
 
-### Framework 0.6.0 {#framework-060}
-
-*2026-11-07*
-
-- Analytics join row: the full join metadata
-- Native experience notifications: TypeTorch.notifications
-- Move SHA-256 / HMAC to util/sha256 (devtools re-exports it)
-
-### Framework 0.5.7 {#framework-057}
-
-*2026-11-04*
-
-- Command palette: drop the hotkey's k if it lands in the search box
-- Dev menu command palette (Ctrl+K / Cmd+K)
-
 ## Kernel
 
 `@typetorch/kernel` on [npm](https://www.npmjs.com/package/@typetorch/kernel), [releases on GitHub](https://github.com/typetorch/kernel/releases), [reference](/reference/kernel).
+
+### Kernel 0.5.10 {#kernel-0510}
+
+*2026-12-08*
+
+- api:clientLogs: a player's client logs from the kernel's own client ([#23](https://github.com/typetorch/kernel/pull/23))
+- Kernel security fixes from the 2026-12-05 audit ([#19](https://github.com/typetorch/kernel/pull/19))
+- Secrets store: name the backend key's Roblox secret in the settings record ([#21](https://github.com/typetorch/kernel/pull/21))
+- Correctness fixes from the 2026-12-05 kernel audit ([#20](https://github.com/typetorch/kernel/pull/20))
 
 ### Kernel 0.5.9 {#kernel-059}
 
@@ -192,19 +203,29 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 - Kernel 0.4.0: one backend (settings.backend), error reports, the budget view
 
-### Kernel 0.3.9 {#kernel-039}
-
-*2026-10-09*
-
-- Kernel 0.3.9: stuck "Starting..." fixed, channel vs rules, /tt rollback on a fresh server, fleet backoff
-
 ## CLI
 
 `@typetorch/cli` on [npm](https://www.npmjs.com/package/@typetorch/cli), [releases on GitHub](https://github.com/typetorch/cli/releases), [reference](/reference/cli).
 
+### CLI 0.20.0 {#cli-0200}
+
+*2026-12-08*
+
+- API keys with roles; the `roles` and `users` commands ([#51](https://github.com/typetorch/cli/pull/51))
+- Live ops: save before send, live-head truth, one-way deploys, pin clock ([#54](https://github.com/typetorch/cli/pull/54))
+- kernel deploy bakes a private record key, so reserved servers check which branch they boot (kernel 0.5.10) ([#52](https://github.com/typetorch/cli/pull/52))
+- typetorch settings secrets: move the record's tokens to the Roblox Secrets Store ([#50](https://github.com/typetorch/cli/pull/50))
+- serve --remote: one gateway + one tunnel per PC (serve hub), pair once per PC with per-device project grants ([#53](https://github.com/typetorch/cli/pull/53))
+- Correctness fixes from the 2026-12-05 audit ([#49](https://github.com/typetorch/cli/pull/49))
+- Security fixes from the 2026-12-05 audit ([#48](https://github.com/typetorch/cli/pull/48))
+- serve pair --claude-user takes a Roblox username too (looked up on users.roblox.com), not only the id; prints who the link is for ([#47](https://github.com/typetorch/cli/pull/47))
+- Security audit fixes: owner-bound pairing userId, sanitize remote text
+- typetorch analytics extended show\|set\|unset: the extended recording dials in the signed settings
+- Removed environment names: `ROBLOX_API_KEY` (use `OPENCLOUD_API_KEY`), `TYPETORCH_FLEET_KEY` and `TYPETORCH_FLEET_INGEST_TOKEN` (use `TYPETORCH_API_KEY`), `TYPETORCH_FLEET_TOKEN` (use `TYPETORCH_ADMIN_TOKEN`). A command that needs one fails and names the new one
+
 ### CLI 0.19.0 {#cli-0190}
 
-*2026-11-15*
+*2026-11-16*
 
 - backend migrate status: the to-basin 'sent' day state, finish lines for the Basin directions ([#45](https://github.com/typetorch/cli/pull/45))
 - backend setup --analytics basin\|duckdb, --ingest, backend migrate ([#44](https://github.com/typetorch/cli/pull/44))
@@ -267,12 +288,6 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 - serve: the game's live script runs by default (when package.json has one); --no-live turns it off
 - serve --claude: Apply and Deploy to dev for the Studio Claude tab
 
-### CLI 0.12.1 {#cli-0121}
-
-*2026-10-22*
-
-- serve --claude: document the owners default for --claude-users
-
 ## Transformer
 
 `@typetorch/transformer` on [npm](https://www.npmjs.com/package/@typetorch/transformer), [releases on GitHub](https://github.com/typetorch/transformer/releases), [reference](/reference/transformer).
@@ -317,6 +332,19 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 ## Dev server
 
 `@typetorch/dev-server` on [npm](https://www.npmjs.com/package/@typetorch/dev-server), [releases on GitHub](https://github.com/typetorch/dev-server/releases), [reference](/reference/dev-server).
+
+### Dev server 0.4.0 {#dev-server-040}
+
+*2026-12-08*
+
+- A worktree per dev in a local session: several devs use Claude at once; Apply runs one at a time per checkout
+- Studio Claude knows where it is: the plugin's tab in Studio, Rojo from this machine, Apply / Deploy to dev / Discard
+- Studio run_luau runs without an approval step (one undo step in Studio)
+- game/pending lists each request's promptId (a Studio plugin answers only its own prompts)
+- remote-claude: a prompt from Studio gets the Studio game tools (run_luau with approval, reads) in either mode
+- remote-claude: applied is a finished state
+- remote-claude: Apply a change to the checkout (local sessions), Deploy to a chosen dev branch
+- remote-claude: a local session may use a prod-channel branch, without deploys
 
 ### Dev server 0.3.3 {#dev-server-033}
 
@@ -377,6 +405,13 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 [releases on GitHub](https://github.com/typetorch/studio-plugin/releases), [reference](/reference/studio-plugin).
 
+### Studio plugin 0.7.3 {#studio-plugin-073}
+
+*2026-12-08*
+
+- Pair Studio once per PC: with CLI 0.20's serve hub, one pairing covers every project the device is granted ([#18](https://github.com/typetorch/studio-plugin/pull/18))
+- Use a paired serve only for its own place ([#17](https://github.com/typetorch/studio-plugin/pull/17))
+
 ### Studio plugin 0.7.1 {#studio-plugin-071}
 
 *2026-10-28*
@@ -385,7 +420,7 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 ### Studio plugin 0.7.0 {#studio-plugin-070}
 
-*2026-10-27*
+*2026-10-28*
 
 - panel: a Diff button per changed hot asset, and an automatic check every 30 s
 - Show Disconnected after a drop, re-check hot assets on reconnect, clearer Server card

@@ -228,8 +228,9 @@ server, logged, and rate-limited.
 
 ### Logs
 
-The server's log, your own client's log, and **Others** (another player's client log, fetched on demand). Filter by
-level and text; errors are pinned. Dev builds carry `[file:line]` on `$print` lines. Kernel notes (`[TypeTorch] ...`
+The server's log, your own client's log, and **Others** (another player's client log, fetched on demand). Before
+kernel 0.5.10 and framework 0.7.6, Others reached only players whose client had loaded the dev tools (other devs);
+now it works for every player, and so does Claude's player-log tool. Filter by level and text; errors are pinned. Dev builds carry `[file:line]` on `$print` lines. Kernel notes (`[TypeTorch] ...`
 info lines) are dim.
 
 **Upload** (framework 0.3.2) sends the log shown to the dev PC paired in the [Claude tab](remote-claude.md), which
