@@ -45,7 +45,7 @@ Key facts for agents:
 
 ## Build your game
 
-- [Runtime API](https://www.typetorch.dev/guides/runtime-api): TypeTorch.* identity, startInfo, onSwapOut, onUpdatePending, onBranchChanged, persist, playerState, module/tryModule and Dependency<T>(), roles, servers, messaging, runDetached, liveConfig, liveEvents, remoteDebug and fleet (live debug), notifications, feedback, loading screens, logs, hot assets
+- [Runtime API](https://www.typetorch.dev/guides/runtime-api): TypeTorch.* identity, startInfo, onSwapOut, onUpdatePending, onBranchChanged, persist (plain data, checked at compile time), persistUnchecked, playerState, ctx.connect/spawn/delay, module/tryModule and Dependency<T>(), roles, servers, messaging, runDetached, liveConfig, liveEvents, remoteDebug and fleet (live debug), notifications, feedback, loading screens, logs, hot assets
 - [State with charm](https://www.typetorch.dev/guides/state): atoms per generation; server atoms from persist, charm-sync over a createNetwork leaf, the client's hydrate request in onStart, patterns that survive swaps
 - [Networking](https://www.typetorch.dev/guides/networking): createNetwork, guards, limits, requests, invokeWithTimeout and per-leaf timeouts, emit, Flamework networking names, supported parameter types and the transformer's leaf warnings
 - [Cross-server messages](https://www.typetorch.dev/guides/messaging): TypeTorch.messaging subscribe/publish, who hears what, verified MessagingService limits, TypeTorch's own topics, TypeTorch.servers() and setServerInfo, moving from MessagingService

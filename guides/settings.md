@@ -8,7 +8,9 @@ apply a change within seconds, with no deploy and no place publish.
 - The CLI signs it with your **two prod signing keys** ([Prod signing](prod-signing.md)). Game code can write
   DataStores but can't sign, and servers refuse a record that doesn't verify. So a free model or a dev branch can't
   make itself a dev or point your servers somewhere else.
-- **Server only.** It holds tokens; nothing in it reaches clients.
+- **Server only.** It holds tokens; nothing in it reaches clients. It is signed, not encrypted: anyone who can read
+  the universe's DataStores can read the tokens in it. Move them to the
+  [Roblox Secrets Store](#tokens-in-the-roblox-secrets-store) (CLI 0.20+).
 - It replaces every ConfigService key TypeTorch used before (`TypeTorch`, `TypeTorchAccess`, `TypeTorchFleet`,
   `TypeTorchAnalytics`). Kernel 0.3.8 reads no ConfigService keys, and the API key needs no `universe:write`.
 
@@ -22,6 +24,7 @@ apply a change within seconds, with no deploy and no place publish.
 | `backend` | `{ url, key, ingest?, analytics?, notify? }`: the TypeTorch backend and the game servers' fleet API key (CLI 0.9; kernels before 0.4 read the `fleet` and `analytics` sections it derives). `ingest` (framework 0.7.2+, CLI 0.19.0+) is the address of separate [ingest servers](emergency-scale-ups.md#5-several-ingest-servers-optional): events go there, everything else stays on `url`. `analytics` holds the analytics dials and the experiment overrides. `notify` = `{ keys: { current, previous?, since } }`: the [notification](notifications.md) launch-data signing keys (43-character base64url strings; `since` in unix seconds) | `typetorch backend setup` (`--ingest`); `typetorch experiment` for `backend.analytics.experiments` ([Analytics: experiments](analytics.md#experiments)); `typetorch notify key rotate` for `backend.notify` ([Notifications: keys](notifications.md#keys-and-the-signed-tap)) |
 | `analytics` | the [analytics sink settings](analytics.md#settings-the-analytics-field), derived from `backend`, or a Basin sink | `typetorch backend setup` (`--analytics basin\|duckdb` switches the sink) |
 | `game` | your own live values, read with `TypeTorch.liveConfig`, plus two [reserved keys](#reserved-game-keys) | `typetorch settings set game.<key>` |
+| `secrets` | `{ "<path>": "<secret name>" }`: tokens kept in the [Roblox Secrets Store](#tokens-in-the-roblox-secrets-store) instead of the record (CLI 0.20+, kernel 0.5.10+, framework 0.7.6+) | `typetorch settings secrets set` |
 
 The whole record is at most 32 KB, `game` at most 16 KB.
 
@@ -60,6 +63,49 @@ the servers. The record doesn't decide who may use the backend: its own
 - `typetorch notify key rotate` writes `backend.notify.keys` first, then sends the new key to the backend (the previous key stays valid 14 days). The keys are
   secrets like the fleet API key: `settings status` and `get` hide them, and `backend setup` keeps them.
 - `typetorch doctor` reads it, checks the signature and tests the `backend` address and keys in it.
+
+## Tokens in the Roblox Secrets Store
+
+The record is signed, not encrypted. A leaked Open Cloud key with DataStore read gets every token in it. With CLI
+0.20+, the record can name a secret in the experience's Roblox Secrets Store instead. Servers then read the value with
+`HttpService:GetSecret`, and the record holds only the secret's name.
+
+It covers `backend.key` (with its copies `fleet.token` and a DuckDB sink's `analytics.token`), `analytics.token` and
+`analytics.identityToken`. The notification signing keys (`backend.notify`) stay in the record: a secret can't feed an
+HMAC.
+
+Move them in this order. Each step is safe on its own, and servers on mixed versions keep working.
+
+1. **Update the game.** Kernel 0.5.10+ (`typetorch kernel deploy`) and framework 0.7.6+ read the named secrets. Until
+   then they use the copy still in the record.
+2. **Create the secrets** in Creator Hub: Creator Dashboard > Creations > your experience > Secrets > Create Secret.
+   Only the experience owner (or the group owner) can. The CLI can't create them: Open Cloud wants the value sealed
+   with libsodium, and the CLI ships no crypto library. For Studio play tests, add the same names under File >
+   Experience Settings > Security > Local Secrets, or Studio keeps using the copy in the record.
+3. **Name them in the record:**
+
+   ```sh
+   bun run typetorch settings secrets set backend.key TT_BACKEND_KEY   # prints the Creator Hub steps, with the domain
+   bun run typetorch settings secrets status                          # what is named, what still has a copy in the record
+   ```
+
+   The copy stays in the record, so older servers keep working. Secret names are letters, digits and `_`, up to 64
+   characters, not starting with a digit.
+4. **Drop the copies** once every live server runs the new kernel and framework, and every dev's CLI is 0.20+:
+
+   ```sh
+   bun run typetorch settings secrets inline off
+   ```
+
+   It is refused unless every named secret is in the store with a domain that covers the hosts servers send it to
+   (`--force` skips the check). Later `backend setup` writes keep the tokens out; `backend setup --inline-secrets`
+   writes them back.
+
+- `status` (to show whether each secret exists) and `inline off` read the Secrets Store list (names and domains, never
+  values). Give the deploy key the `universe.secret:read` scope for that.
+- `settings secrets unset <path>` forgets a name. It is refused while no copy is left in the record: run
+  `typetorch backend setup --inline-secrets` first.
+- `typetorch doctor` warns about tokens still in the record and checks the named secrets.
 
 ### Checked before it is signed
 

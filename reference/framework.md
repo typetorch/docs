@@ -141,8 +141,8 @@ return the generation's stop function, which the kernel calls on a swap.
   are other modules, injected by type. Lifecycle: `OnInit` (sequential, dependencies first), `OnStart` (spawned),
   `OnStop` (reverse order), `OnTick`, `OnPhysics`, `OnRender`, `OnPlayerAdded` (replays players already in the server).
   `@Service({ loadOrder: -1 })` breaks ties between modules with no dependency relation (lower first, default 0).
-  `this.ctx` has the realm, artifact, branch, channel, generation, build info, the raw kernel, `persist` and
-  `playerState`. `observePlayers(trove, (player, playerTrove) => ...)` is `OnPlayerAdded` for code outside a module.
+  `this.ctx` has the realm, artifact, branch, channel, generation, build info, the raw kernel, `persist`,
+  `playerState`, and `connect` / `spawn` / `delay` (below). `observePlayers(trove, (player, playerTrove) => ...)` is `OnPlayerAdded` for code outside a module.
 - **Modules outside the constructor:** `Dependency<T>()` (or `TypeTorch.module<T>()`) returns the running module of
   type T from anywhere: a method, a plain class a module built, a command handler. `TypeTorch.tryModule<T>()` returns
   undefined instead of throwing. They work once every module is constructed (from onInit on); in a constructor, a
@@ -161,6 +161,8 @@ return the generation's stop function, which the kernel calls on a swap.
   code's scripts in that time). On a real shutdown every module's `onStop` runs too (the kernel's BindToClose).
 - **Troves:** every module gets `this.trove`; everything it creates or connects goes there, so a swap leaves nothing
   behind. `TypeTorch.persist(key, init)` (or `this.ctx.persist`) keeps plain data across swaps.
+  `this.ctx.connect(signal, fn)`, `this.ctx.spawn(fn)` and `this.ctx.delay(seconds, fn)` end with the module on their
+  own: a `while (true)` loop in `ctx.spawn` can't outlive a swap. Each returns a function that ends it early.
 - **Network:** `createNetwork<C2S, S2C>()` with nested namespaces. The server checks rate limits, shape limits and the
   generated type guard on every client message. `setNetworkLimits({ "chat.say": { maxString: 200 } })` tunes a leaf.
   Requests wait 15 s for the answer: `invokeWithTimeout(5, ...args)` sets it per call, and a leaf's `timeout`
@@ -355,7 +357,14 @@ TypeTorch.runDetached(() => store.StartSessionAsync(`Player_${userId}`)).then((p
   the same table back. Store plain data only: tables, arrays, Maps and Sets of strings, numbers, booleans, and
   Players. Never store functions, class instances, Promises, threads, connections, charm atoms or instances this
   generation created: they keep the old generation's code alive or are destroyed by its trove. Version the key when
-  the shape changes. Keys starting with `__` are reserved.
+  the shape changes. Keys starting with `__` are reserved. Functions, class instances, Promises, threads and
+  connections anywhere in the type are a compile error naming the field (also in `playerState`); Instances aren't
+  checked. **`persistUnchecked(key, init)`** (0.7.7) skips the check, for the few values that must outlive a swap on
+  purpose: handles owned outside the payload (a place library's sessions) or a handler slot each generation
+  overwrites. A generic wrapper (a React context's `persist`, a hook) keeps the check for its callers by carrying it
+  in its own signature, `<T extends object>(key: string, init: () => T & PlainData<T>) => T`, and forwarding with
+  `(key, init) => ctx.persistUnchecked(key, init)`; casting it away (`persist<object>(key, init) as T`) turns the
+  check off for every caller.
 - **`onSwapOut`** runs synchronously before every module's `onStop`, so modules can still save into `persist`. It
   doesn't run on server shutdown (kernel 0.3.2 runs `onStop` then; on older kernels use `game.BindToClose`).
 - **Kernel versions:** `TypeTorch.features` says what the running kernel supports. Kernel 0.2.2 adds the start
@@ -526,7 +535,8 @@ pieces that keep it safe across swaps:
 
 - **The library lives in the place**, outside the payload, and a small place Script requires it first. Its open
   sessions, autosave loop and shutdown hook then survive every swap (a swap stops the generation's scripts).
-- **Session handles live in `persist`**, keyed by `UserId`. `onPlayerAdded` replays everyone after a swap, so it
+- **Session handles live in `persistUnchecked`**, keyed by `UserId`: they're the library's objects, owned outside the
+  payload, so they may cross a swap. `onPlayerAdded` replays everyone after a swap, so it
   re-attaches to the open session instead of loading again.
 - **Release only on `Players.PlayerRemoving`**, never in `onStop` or `onSwapOut`.
 - **Library calls can't be cut off by a swap:** run them as DataHost jobs (any kernel) or with
@@ -660,9 +670,14 @@ const variant = analytics.experiment("onboarding", ["short", "long"]); // same a
   UserId (the DataStore record below, and the identity rows the dev's server keeps), so every row, recording and
   feedback text can be traced to a Roblox account. The join row has the player's country, locale, account age,
   membership, policy flags, friends in the server and join data; the device row their device and screen. The extended
-  recording's UI stream (below) stores the game's on-screen UI as drawn: usernames and display names (the player's and
-  other players') wherever the game's UI shows them, and the text typed into TextBoxes (owner decision, plans/36: no
-  privacy filters). Feedback rows keep the text the player wrote. Not collected: Roblox chat messages (CoreGui, not
+  recording's UI stream (below) stores the game's on-screen UI as drawn, with privacy filters since framework 0.7.6:
+  TextBoxes record an empty text (never what the player typed) unless the game sets the attribute `TTRecordText = true`
+  on the box or an ancestor; `TTPrivate = true` on an element or ancestor (a Folder or the ScreenGui too) blanks every
+  text inside, labels included, and wins over `TTRecordText`; in every recorded text, the Name and DisplayName of each
+  player in the server (3+ characters, exact match) become `@player`. Other text the game draws (chat it renders
+  itself, bios, codes shown in labels) is recorded as shown: mark such UI `TTPrivate`. It also sends the UI instances' names (left out inside
+  `TTPrivate`, or when one holds a player's name, display name or UserId; long digit runs become `#`). Feedback rows keep the text the
+  player wrote. Not collected: Roblox chat messages (CoreGui, not
   visible to the recorder); the first-session recording logs no keys while a TextBox or the chat has focus, and
   `tech` error texts have player names replaced by `<player>`.
 - **Identities** (option `identity`, default on): once the pid is known, one row `{ pid, uid, t }` (the UserId, nothing
@@ -809,7 +824,8 @@ bun run build   # rbxtsc --type package -> out/
   `scripts/test-modules.luau` runs the real `startServer`/`startClient` of `out/` (with RuntimeLib, Promise, trove and
   t from node_modules) over several generations that share a persist store: `Dependency<T>()`, `TypeTorch.module` /
   `tryModule` and their errors, `Lazy<T>` (parameters and fields, cycles, start order), network `emit` and request
-  timeouts and `playerState` (swaps, leaves).
+  timeouts, `playerState` (swaps, leaves) and the `ctx` helpers. `node_modules/.bin/tsc -p scripts/types` type-checks
+  the `persist` rules.
   `scripts/test-flamework-compat.luau` (same harness) drives `createFlameworkCompat` through each generation's
   dispatcher: connect (one thread per call, guards, Disconnect, troves), fire / except / broadcast / the call
   shorthand, setCallback with values and Promises, predict, a swap, and the client side (invoke, invokeWithTimeout,

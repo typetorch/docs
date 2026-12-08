@@ -443,7 +443,8 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
 2. **No module-level state or side effects.** Constants may stay. Per-generation state goes on the instance. State that
    must survive a swap goes in `this.ctx.persist("key.v1", () => init)`, plain data only (tables, Maps, Sets of
    strings, numbers, booleans, Players); never functions, class instances, Promises, threads, connections, charm atoms
-   or Instances the generation made. Version the key. Per-player maps (cooldowns, states, sessions):
+   or Instances the generation made (framework 0.7.6+ makes functions, class instances, Promises, threads and
+   connections a compile error naming the field; fix the leak, never cast it away). Version the key. Per-player maps (cooldowns, states, sessions):
    `this.ctx.playerState("key.v1", (player) => init)` (`get`/`set`/`has`/`delete`, persisted, removed on a real leave).
    **`this.ctx` and `Dependency<T>()` only from `onInit` on:** a field initializer
    (`private state = this.ctx.persist(...)`) or a constructor fails, because `ctx` is attached after construction.
@@ -456,7 +457,8 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
    `@rbxts/observers` with its stop function in the trove (`this.trove.add(Observers.observeCharacter(…))`), or (characters, no extra package) `player.Character` plus
    `playerTrove.connect(player.CharacterAdded, …)`.
 5. **No global connections or loops outside troves.** A loop directly in `onStart` is fine. Elsewhere:
-   `this.trove.add(task.spawn(() => { … }))`. Prefer `onTick` for per-frame work.
+   `this.trove.add(task.spawn(() => { … }))`, or `this.ctx.spawn(() => { … })` (framework 0.7.6+; also
+   `this.ctx.connect` and `this.ctx.delay`, all ended with the module). Prefer `onTick` for per-frame work.
 6. **No `_G` or `shared`:** constructor injection, or `persist`.
 7. **`task.spawn`/`delay`/`defer` only through the trove:** `this.trove.add(task.delay(5, fn))`. Replace deprecated
    `spawn`, `delay`, `wait` with `task.*`.
@@ -521,7 +523,7 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
 
 Player data is game code. The swap-safe pattern ([Player data](../guides/player-data.md)): the library lives in the
 place (for example `ServerStorage.Packages.ProfileStore`) with a small host Script that requires it first; session
-handles live in `persist`; load on join (re-attach after a swap), release on a real leave.
+handles live in `persistUnchecked` (framework 0.7.7+; `persist` before 0.7.6); load on join (re-attach after a swap), release on a real leave.
 
 | The project uses | Do |
 |---|---|

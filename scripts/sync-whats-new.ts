@@ -6,7 +6,8 @@
 // Run `git fetch --tags` in each checkout first: only tags the checkout has are listed. A release's changes are the
 // commit subjects since the previous tag (merges, "release x.y.z", docs / test / ci commits left out); "(#12)" turns
 // into a PR link and internal plan numbers are dropped. The output depends only on the tags and commits, so re-running
-// it without new releases gives no diff. dash and backend (no npm releases) are not listed.
+// it without new releases gives no diff. dash and backend (no npm releases) are not listed. A release's date is its
+// tag's date (an annotated tag's own date, which is when it was published).
 
 import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
@@ -41,6 +42,32 @@ function git(repo: string, args: string[]): string {
 	return out.stdout;
 }
 
+// What the commit subjects can't say, from the GitHub release notes: a breaking change (first), a change a squash
+// merge hid, a subject that reads wrong. Keyed by "<repo>@<version>". One plain sentence each; the Recent releases
+// table shows only the first sentence of a release's first line.
+const NOTES: Record<string, { first?: string[]; last?: string[]; reword?: Record<string, string> }> = {
+	"framework@0.7.6": {
+		first: [
+			"**Breaking for builds** (shipped in a patch by mistake): `persist` and `playerState` reject functions, class instances, Promises, threads and connections at compile time. A game on `^0.7.5` that stores one stops compiling on its next install; nothing changes at runtime. Fix each error with [`persistUnchecked`](#framework-077) (0.7.7) for a value that must survive a swap, or keep plain data in `persist` ([Runtime API](/guides/runtime-api#state-that-survives-swaps))",
+		],
+	},
+	"framework@0.7.7": { last: ["From now on, a type change that can break builds ships in a minor release (0.x.0), never a patch"] },
+	"cli@0.20.0": {
+		reword: {
+			"51": "API keys with roles; the `roles` and `users` commands",
+			"52": "kernel deploy bakes a private record key, so reserved servers check which branch they boot (kernel 0.5.10)",
+		},
+		last: [
+			"Removed environment names: `ROBLOX_API_KEY` (use `OPENCLOUD_API_KEY`), `TYPETORCH_FLEET_KEY` and `TYPETORCH_FLEET_INGEST_TOKEN` (use `TYPETORCH_API_KEY`), `TYPETORCH_FLEET_TOKEN` (use `TYPETORCH_ADMIN_TOKEN`). A command that needs one fails and names the new one",
+		],
+	},
+	"studio-plugin@0.7.3": {
+		first: [
+			"Pair Studio once per PC: with CLI 0.20's serve hub, one pairing covers every project the device is granted ([#18](https://github.com/typetorch/studio-plugin/pull/18))",
+		],
+	},
+};
+
 const SKIP = [/^readme\b/i, /^release\b/i, /^v?\d+\.\d+\.\d+$/, /^docs?\b/i, /^(tests?|ci|smoke|chore|build)\b/i, /^merge\b/i, /^wip\b/i];
 
 function clean(subject: string, repo: string): string | undefined {
@@ -52,7 +79,7 @@ function clean(subject: string, repo: string): string | undefined {
 			const kept = inner
 				.split(/[,;]/)
 				.map((item) => item.trim())
-				.filter((item) => item && !/^plans\/\d+/.test(item) && !/^v?\d+\.\d+\.\d+$/.test(item));
+				.filter((item) => item && !/\bplans\/\d+/.test(item) && !/^v?\d+\.\d+\.\d+$/.test(item));
 			return kept.length ? `(${kept.join(", ")})` : "";
 		})
 		.replace(/\bplans\/\d+\b/g, "")
@@ -82,16 +109,20 @@ function releasesOf(repo: string): Release[] {
 	for (let i = 0; i < Math.min(tags.length, RELEASES_PER_PACKAGE); i++) {
 		const tag = tags[i];
 		const previous = tags[i + 1];
-		const date = git(repo, ["log", "-1", "--format=%cs", tag]).trim();
+		const date = git(repo, ["for-each-ref", "--format=%(creatordate:short)", `refs/tags/${tag}`]).trim();
 		const range = previous ? `${previous}..${tag}` : tag;
 		const subjects = git(repo, ["log", "--no-merges", "--format=%s", range, ...(previous ? [] : ["-n", "15"])])
 			.split("\n")
 			.filter(Boolean);
-		const changes: string[] = [];
+		const notes = NOTES[`${repo}@${tag.slice(1)}`] ?? {};
+		const changes: string[] = [...(notes.first ?? [])];
 		for (const subject of subjects) {
-			const text = clean(subject, repo);
+			const pr = subject.match(/\(#(\d+)\)\s*$/)?.[1];
+			const reworded = pr && notes.reword?.[pr];
+			const text = clean(reworded ? `${reworded} (#${pr})` : subject, repo);
 			if (text && !changes.includes(text)) changes.push(text);
 		}
+		changes.push(...(notes.last ?? []));
 		list.push({ version: tag.slice(1), date, changes });
 	}
 	return list;
@@ -131,7 +162,8 @@ const timeline = all
 	.slice(0, 20);
 lines.push("", "## Recent releases", "", "| Date | Package | Version | Highlights |", "| --- | --- | --- | --- |");
 for (const { pkg, r } of timeline) {
-	const first = r.changes[0] ?? "Maintenance release";
+	// The first sentence only: a note can be several.
+	const first = (r.changes[0] ?? "Maintenance release").replace(/^(.*?\.)\s.*$/, "$1");
 	const more = r.changes.length > 1 ? ` (+${r.changes.length - 1} more)` : "";
 	lines.push(`| ${r.date} | ${pkg.title} | [${r.version}](#${pkg.repo}-${r.version.replace(/\./g, "")}) | ${first}${more} |`);
 }

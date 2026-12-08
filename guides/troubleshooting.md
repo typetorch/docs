@@ -373,9 +373,15 @@ free port and the plugin follows. The next `serve` stops such leftovers on Linux
 Connect only one of the stock Rojo plugin and the TypeTorch plugin at a time.
 
 **The remote pairing link stopped working.**
-A quick tunnel's address changes whenever cloudflared restarts; serve prints a new link (`typetorch serve status`).
-Links last 15 minutes and work once; `typetorch serve pair` makes a new one. After 5 wrong codes pairing is locked
-until you make a new code. For a fixed address use your own tunnel with `serve --remote --url https://<tunnel>`.
+A quick tunnel's address changes whenever it restarts (with CLI 0.20+, when the serve hub restarts); serve prints a new
+link (`typetorch serve status`). Links last 15 minutes and work once; `typetorch serve pair` makes a new one. After 5
+wrong codes in a row every waiting code is dropped until you make a new one. For a fixed address use your own tunnel
+with `serve --remote --url https://<tunnel>`.
+
+**A paired Studio says the project isn't granted, or no serve is running for it.**
+With the serve hub (CLI 0.20+, plugin 0.7.3+), a device uses only the projects it was granted. On the owner's PC, run
+`typetorch serve devices grant <device> <project>` (the device's `#id` is in `serve devices` and on the plugin's Server
+card), or start `typetorch serve --remote` in that project's repo. The plugin picks either up without a new pairing.
 
 **The Studio Claude tab says "Claude isn't running" or "This typetorch serve is too old for Claude".**
 Start serve with `--claude`, with `@typetorch/dev-server` installed and Claude Code logged in with your Claude.ai
@@ -384,7 +390,7 @@ when it exits: check `serve logs` for the reason, then `serve restart claude`.
 
 **`serve logs` shows `[claude] error: unexpected argument "dev"`** (or your `--dev-branch`).
 serve (CLI 0.12.2+) starts remote-claude with `--deploy-branch <dev branch>`, which dev-server 0.3.3 and older don't know.
-It needs dev-server 0.4.0, which isn't on npm yet: run a checkout through `TYPETORCH_DEV_SERVER`
+Update to dev-server 0.4.0 or later: `bun add -d @typetorch/dev-server@latest`
 ([From Studio](remote-claude.md#from-studio)).
 
 **Claude in the Studio tab can't see the open place (its `inspect` or `find` calls time out).**

@@ -6,9 +6,9 @@ dropped when the generation stops, so a swap never leaves one behind. Each `on*`
 to a trove.
 
 Inside a module, `this.ctx` has the basics too: `realm`, `artifact`, `branch`, `channel`, `generation`, `build` (the
-compiled-in git info), `kernel` (the raw generation API), `persist` and `playerState`. `this.ctx` is attached right
-after the constructor: use it from `onInit` on, never in a field initializer (`private state = this.ctx.persist(...)`
-fails).
+compiled-in git info), `kernel` (the raw generation API), `persist`, `persistUnchecked`, `playerState`, and
+`connect` / `spawn` / `delay` ([below](#work-that-ends-with-the-module)). `this.ctx` is attached right after the
+constructor: use it from `onInit` on, never in a field initializer (`private state = this.ctx.persist(...)` fails).
 
 ## Modules: `TypeTorch.module` and `Dependency`
 
@@ -132,6 +132,30 @@ booleans, and Players. Never functions, class instances, Promises, threads, conn
 generation created. Version the key when the shape changes; keys starting with `__` are reserved. (`this.ctx.persist`
 is the same.)
 
+Since framework 0.7.6 the compiler checks this. A function, class instance, Promise, thread or connection anywhere in
+the type is a compile error, in `persist` and in `playerState`. The error says "Not plain data, can't survive a
+hot-swap" and names the field (`profiles.<value>` for the values of a `profiles` Map). Instances aren't checked.
+
+Fix each error one of these ways:
+
+- **It was a leak** (the usual case): keep the data in `persist` and build the function or object again in each
+  generation.
+- **It must survive a swap on purpose** (framework 0.7.7+): `persistUnchecked(key, init)` is `persist` without the
+  check, on `TypeTorch` and `this.ctx`. Use it for handles owned outside the payload (a place library's
+  ProfileStore sessions, see [Player data](player-data.md)) or a handler slot each generation overwrites. What it holds keeps that generation's
+  code alive until it is replaced, so prefer `persist`.
+- **A generic wrapper** (a React context's `persist`, a hook) keeps the check for its callers in its own signature
+  and forwards to `persistUnchecked`:
+
+  ```ts
+  import type { PlainData } from "@typetorch/framework";
+
+  const persist: <T extends object>(key: string, init: () => T & PlainData<T>) => T = (key, init) =>
+  	ctx.persistUnchecked(key, init);
+  ```
+
+  Casting the check away (`persist<object>(key, init) as T`) turns it off for every caller.
+
 ### Per player
 
 ```ts
@@ -146,6 +170,27 @@ Keyed by UserId and kept in `persist`, so it survives swaps. A player's entry is
 the game's own `PlayerRemoving` handlers ran), never on a swap; players who left between two generations are dropped
 when the next one opens its first store. Same plain-data rules as `persist`. The dev menu shows every store under
 Modules > State > persist, `__playerState`.
+
+## Work that ends with the module
+
+```ts
+onStart() {
+	this.ctx.connect(Players.PlayerRemoving, (player) => this.saveScore(player));
+	this.ctx.spawn(() => {
+		while (true) {
+			task.wait(30);
+			this.announce();
+		}
+	});
+	const cancelRespawn = this.ctx.delay(5, () => this.respawnCoins()); // cancelRespawn() stops it early
+}
+```
+
+Framework 0.7.6+. `ctx.connect(signal, fn)`, `ctx.spawn(fn)` and `ctx.delay(seconds, fn)` are `Connect`,
+`task.spawn` and `task.delay` that stop when the module stops. A `while (true)` loop in `ctx.spawn` can't outlive a
+swap. Each returns a function that ends it early. They do the same job as `this.trove.connect(...)` and
+`this.trove.add(task.spawn(...))`, and a finished thread leaves the module's list, so a module that spawns all day
+doesn't grow it.
 
 ## Devs and roles
 
@@ -216,10 +261,10 @@ if (reserved.ok) {
 
 ```ts
 // A library call a deploy must not cut off halfway (a ProfileStore load, save or release).
-const sessions = this.ctx.persist("data.sessions.v1", () => ({ profiles: new Map<number, Profile>() }));
+const sessions = this.ctx.persistUnchecked("data.sessions.v1", () => ({ profiles: new Map<number, Profile>() }));
 TypeTorch.runDetached(() => {
 	const profile = store.StartSessionAsync(`Player_${userId}`);
-	if (profile) sessions.profiles.set(userId, profile); // in persist: the next build finds it after a swap
+	if (profile) sessions.profiles.set(userId, profile); // kept across swaps: the next build finds it
 	return profile;
 }).catch((err) => warn(`load failed: ${err}`));
 ```
