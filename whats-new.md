@@ -14,9 +14,9 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 | Package | Version | Released |
 | --- | --- | --- |
-| [@typetorch/framework](https://www.npmjs.com/package/@typetorch/framework) | [0.7.7](#framework-077) | 2026-12-08 |
+| [@typetorch/framework](https://www.npmjs.com/package/@typetorch/framework) | [0.7.8](#framework-078) | 2026-12-12 |
 | [@typetorch/kernel](https://www.npmjs.com/package/@typetorch/kernel) | [0.5.10](#kernel-0510) | 2026-12-08 |
-| [@typetorch/cli](https://www.npmjs.com/package/@typetorch/cli) | [0.20.0](#cli-0200) | 2026-12-08 |
+| [@typetorch/cli](https://www.npmjs.com/package/@typetorch/cli) | [0.21.1](#cli-0211) | 2026-12-12 |
 | [@typetorch/transformer](https://www.npmjs.com/package/@typetorch/transformer) | [0.3.2](#transformer-032) | 2026-10-27 |
 | [@typetorch/dev-server](https://www.npmjs.com/package/@typetorch/dev-server) | [0.4.0](#dev-server-040) | 2026-12-08 |
 | Studio plugin | [0.7.3](#studio-plugin-073) | 2026-12-08 |
@@ -25,6 +25,9 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 | Date | Package | Version | Highlights |
 | --- | --- | --- | --- |
+| 2026-12-12 | CLI | [0.21.1](#cli-0211) | serve --claude: a late 401 no longer drops a freshly refreshed token ([#58](https://github.com/typetorch/cli/pull/58)) |
+| 2026-12-12 | CLI | [0.21.0](#cli-0210) | typetorch join-url: a Win+R link that drops a dev onto a new server of a branch ([#57](https://github.com/typetorch/cli/pull/57)) (+1 more) |
+| 2026-12-12 | Framework | [0.7.8](#framework-078) | Join links: a roblox:// link drops a dev straight onto a new server of a branch ([#33](https://github.com/typetorch/framework/pull/33)) |
 | 2026-12-08 | CLI | [0.20.0](#cli-0200) | API keys with roles; the `roles` and `users` commands ([#51](https://github.com/typetorch/cli/pull/51)) (+10 more) |
 | 2026-12-08 | Dev server | [0.4.0](#dev-server-040) | A worktree per dev in a local session: several devs use Claude at once; Apply runs one at a time per checkout (+7 more) |
 | 2026-12-08 | Framework | [0.7.7](#framework-077) | persistUnchecked: a named opt-out from the plain-data check ([#32](https://github.com/typetorch/framework/pull/32)) (+1 more) |
@@ -42,13 +45,16 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 | 2026-11-08 | Framework | [0.6.3](#framework-063) | Analytics: the player policy (pol_*) on the join row, Player.DeviceTrustLevel (trust) on the join and leave rows |
 | 2026-11-07 | CLI | [0.18.1](#cli-0181) | notify: say how to start when notifications or a kind are missing |
 | 2026-11-07 | CLI | [0.18.0](#cli-0180) | notify tests: config rules, each request, key rotate order and failure paths, templates, pause/resume (+2 more) |
-| 2026-11-07 | Framework | [0.6.2](#framework-062) | Devtools: the DEV toggle sits in Roblox's top bar row (GuiService.TopbarInset), not on a game's top-left HUD |
-| 2026-11-07 | Framework | [0.6.1](#framework-061) | notifications: setOff(user, kinds), a player's switched-off kinds (prefs) (+4 more) |
-| 2026-11-02 | CLI | [0.17.1](#cli-0171) | Pack keeps the compiler's header comment |
 
 ## Framework
 
 `@typetorch/framework` on [npm](https://www.npmjs.com/package/@typetorch/framework), [releases on GitHub](https://github.com/typetorch/framework/releases), [reference](/reference/framework).
+
+### Framework 0.7.8 {#framework-078}
+
+*2026-12-12*
+
+- Join links: a roblox:// link drops a dev straight onto a new server of a branch ([#33](https://github.com/typetorch/framework/pull/33))
 
 ### Framework 0.7.7 {#framework-077}
 
@@ -116,16 +122,6 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 *2026-11-07*
 
 - Devtools: the DEV toggle sits in Roblox's top bar row (GuiService.TopbarInset), not on a game's top-left HUD
-
-### Framework 0.6.1 {#framework-061}
-
-*2026-11-07*
-
-- notifications: setOff(user, kinds), a player's switched-off kinds (prefs)
-- SCHEMA.md and README: jd and the joinData setting
-- Analytics join row: the raw join data as jd, privacy-safe
-- Command palette: Migrate all players to a new server
-- Command palette: Switch to dev branch; Player: Teleport to, Bring, Respawn
 
 ## Kernel
 
@@ -207,6 +203,19 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 `@typetorch/cli` on [npm](https://www.npmjs.com/package/@typetorch/cli), [releases on GitHub](https://github.com/typetorch/cli/releases), [reference](/reference/cli).
 
+### CLI 0.21.1 {#cli-0211}
+
+*2026-12-12*
+
+- serve --claude: a late 401 no longer drops a freshly refreshed token ([#58](https://github.com/typetorch/cli/pull/58))
+
+### CLI 0.21.0 {#cli-0210}
+
+*2026-12-12*
+
+- typetorch join-url: a Win+R link that drops a dev onto a new server of a branch ([#57](https://github.com/typetorch/cli/pull/57))
+- Drop the settings record's old fleet and DuckDB analytics sections ([#56](https://github.com/typetorch/cli/pull/56))
+
 ### CLI 0.20.0 {#cli-0200}
 
 *2026-12-08*
@@ -270,23 +279,6 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 - Revert "release 0.12.2"
 - assets status --json: a bounded per-asset diff for the Studio plugin
-
-### CLI 0.14.0 {#cli-0140}
-
-*2026-10-27*
-
-- Maintenance release (packaging, docs or tests only).
-
-### CLI 0.12.2 {#cli-0122}
-
-*2026-10-27*
-
-- assets status --json: a bounded per-asset diff for the Studio plugin
-- Generate build.ts against @typetorch/transformer's own macros
-- serve: restart Rojo when a $path folder is deleted and recreated
-- serve: Rojo moves off a port another process took; a killed serve's leftover children are stopped by the next one
-- serve: the game's live script runs by default (when package.json has one); --no-live turns it off
-- serve --claude: Apply and Deploy to dev for the Studio Claude tab
 
 ## Transformer
 
