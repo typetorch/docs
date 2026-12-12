@@ -266,6 +266,7 @@ They work even when a build is broken. Devs only.
 | `/tt status` | branch, channel, generation, uptime, kernel build, signing mode | dev |
 | `/tt branch <name>` | switch this server to a branch | devs on private or reserved servers; owners on any server |
 | `/tt new <branch> [assetId]` | open a reserved server on a branch and teleport you | dev |
+| a join link (`typetorch join-url --branch <b>`) | the same, from outside the game: open the link and you land on a new server of that branch ([Join links](branches-and-channels.md#join-links)) | dev |
 | `/tt reload` | load the branch head again | dev |
 | `/tt rollback` | back to this server's previous build | dev; owners on prod-channel servers |
 | `/tt pin <assetId>` / `/tt unpin` | hold this server on a known build / release it | devs on dev servers; owners on any server |

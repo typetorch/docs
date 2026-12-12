@@ -17,7 +17,35 @@ the pointer and tells live servers on that branch to swap.
 | `/tt new <branch>` | a new reserved server on that branch; you are teleported there |
 | `/tt branch <name>` | this server switches: devs on private and reserved servers; owners on any server |
 | Dev menu > Server > Branch > **Switch** | the same. On a public server, devs who aren't owners get **Join** instead: it moves only them to a reserved server on that branch |
+| A join link (`typetorch join-url --branch <name>`) | you join the game and land on a new reserved server on that branch, without the menu ([below](#join-links)) |
 | `ServerStorage.TypeTorchDev` `Branch` attribute | the branch a Studio playtest boots ([Testing in Studio](studio-testing.md)) |
+
+## Join links
+
+A join link drops a dev straight onto a **new reserved server** on a branch. It does what Server > Branch > **Join**
+does, but with no menu and no confirm. Agents and scripts use it to start a playtest: press Win+R, paste the link,
+press Enter. Needs framework 0.7.8 and CLI 0.21.
+
+```sh
+typetorch join-url --branch dev
+# roblox://experiences/start?placeId=<placeId>&launchData=%7B%22tt%22%3A%7B%22v%22%3A1%2C%22branch%22%3A%22dev%22%7D%7D
+```
+
+- **How it works.** Roblox joins whichever server it picks, usually a public `prod` server. That server reads the
+  join's launch data (`{"tt":{"v":1,"branch":"dev"}}`), checks that you are a dev, and teleports you to a new reserved
+  server on that branch.
+- **`--asset <id>`** boots the new server pinned to that known deployment. **`--web`** prints the
+  `https://www.roblox.com/games/start?...` link, for a browser.
+- **Devs only.** Anyone can write launch data, so the link only picks the branch. The server checks the role (the same
+  check as the dev menu), and the kernel checks again. A non-dev's link does nothing: no message, no teleport.
+- **No loops.** It runs once per player per server: a hot swap doesn't send you again. It doesn't run on a reserved
+  or private server that already runs that branch (and build).
+- **Failures.** A failed reserve or teleport is tried 3 times, 2 s and 5 s apart. The kernel's refusals aren't retried
+  (not a dev, no build on that branch). A label at the top of the screen says what is happening. Studio does nothing.
+- **Your own launch data.** The link uses only the `tt` key of a JSON object, so a game can put its own keys next
+  to it.
+- **The landing server does the move.** That server's build must have framework 0.7.8 or newer, with devtools on.
+  For a deep link that usually means the `prod` build. A dev deploy alone isn't enough.
 
 ## Owners switch any server in place
 
