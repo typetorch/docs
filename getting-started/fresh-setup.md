@@ -506,14 +506,15 @@ It points `prod` back to the previous different build. Nothing is rebuilt or upl
 Steps 6 to 9 need an Open Cloud key and the signing keys. Doing them is the normal path. If you want the game
 playable before that, put the build
 **into the place** as its [backup build](../guides/deploy-and-rollback.md#the-backup-build) and publish the place from
-Studio. The kernel and the framework run as usual: the dev menu, the log format in F9, `/tt`. No key is needed.
+Studio. The kernel and the framework run as usual: the dev menu, their own lines in F9, `/tt`. No key is needed. (This is a
+prod build, so your `$print` / `$warn` lines compile to nothing, as on any prod server.)
 
 **This is a start, not a deploy.** Nothing updates live: a new version means building and publishing the place again,
 and only new servers get it. The kernel treats it as an emergency, because to the kernel the backup is what runs when
 nothing else can (below). Move to real deploys (steps 6 to 9) as soon as you can.
 
 **Never ship a hand-written start script instead** (a `Script` that requires your modules directly): the game then runs
-without the kernel and the framework, with no dev menu, no log format and no hot-swap.
+without the kernel and the framework, with no dev menu, no kernel or framework logs and no hot-swap.
 
 1. **Build the game as a prod build.** This only compiles on your machine: no key, nothing sent to Roblox.
 

@@ -82,7 +82,7 @@ before you start, whatever the task.
     retry with the flag.
 11. **The game always runs on the kernel and the framework.** Never replace them with a start script of your own (a
     `Script` that requires the game's modules, bare `print` instead of the framework's logs), not even for a first
-    test: such a place has no dev menu, no log format and no hot-swap. Rules 1 and 2 say who does keys, deploys and
+    test: such a place has no dev menu, no kernel or framework logs and no hot-swap. Rules 1 and 2 say who does keys, deploys and
     publishes (the user). They don't mean the kernel needs keys to run. The normal path stays the key steps and real
     deploys in the user's list. Only when the user wants the game playable before the keys exist, build the place with
     the game baked in as its backup build ([Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys))
