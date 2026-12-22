@@ -795,8 +795,9 @@ kernel lives in the place, so it changes with a place publish and new servers. T
 
 ## Fresh setup path
 
-No game yet ("set up typetorch" in an empty folder). The user's own path is `bunx @typetorch/cli init` (it asks for
-keys and publishes, so it is never yours to run: name it in the final list). Without it:
+No game yet ("set up typetorch" in an empty folder). The default is `bunx @typetorch/cli init`, the user's to run (it
+asks for keys and publishes, so it is never yours: name it in the final list). Never start a game by copying the
+template or another game with `cp`, `rsync` or a zip. Only when the user asks you to set it up without `init`:
 
 1. From the workspace folder:
 
