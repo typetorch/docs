@@ -368,6 +368,8 @@ Approved.
 
 ## 8. Publish the kernel place (owner)
 
+No keys yet but you want the game playable? See [Publish before you have keys](#publish-before-you-have-keys).
+
 The kernel is the only TypeTorch code in the place. Today `kernel deploy` publishes the **whole** place from the
 kernel's place file: a baseplate, a spawn and the kernel. That is right for this fresh place.
 
@@ -498,6 +500,134 @@ It points `prod` back to the previous different build. Nothing is rebuilt or upl
 [Deploy and rollback](../guides/deploy-and-rollback.md).
 
 **Check:** `bun run typetorch deployments` shows a `rollback` row marked live; in game the previous version runs.
+
+## Publish before you have keys
+
+Steps 6 to 9 need an Open Cloud key and the signing keys. Doing them is the normal path. If you want the game
+playable before that, put the build
+**into the place** as its [backup build](../guides/deploy-and-rollback.md#the-backup-build) and publish the place from
+Studio. The kernel and the framework run as usual: the dev menu, the log format in F9, `/tt`. No key is needed.
+
+**This is a start, not a deploy.** Nothing updates live: a new version means building and publishing the place again,
+and only new servers get it. The kernel treats it as an emergency, because to the kernel the backup is what runs when
+nothing else can (below). Move to real deploys (steps 6 to 9) as soon as you can.
+
+**Never ship a hand-written start script instead** (a `Script` that requires your modules directly): the game then runs
+without the kernel and the framework, with no dev menu, no log format and no hot-swap.
+
+1. **Build the game as a prod build.** This only compiles on your machine: no key, nothing sent to Roblox.
+
+   ```sh
+   bun run typetorch build --channel prod
+   ```
+
+   It compiles `out/` (debug macros stripped) and writes `src/shared/build.ts`. The darklua pack only goes into
+   `.typetorch/payload.rbxm`, so the baked build isn't packed.
+
+2. **Write the place project.** Use the kernel's own `place.project.json`, with every path moved under
+   `node_modules/@typetorch/kernel`, plus your payload tree (`default.project.json`) as `ServerStorage.TypeTorchBackup`.
+   Save this as `scripts/first-publish.ts`:
+
+   ```ts
+   // Writes first-publish.project.json: the kernel's place, plus this build baked in as the backup build.
+   const KERNEL = "node_modules/@typetorch/kernel";
+   type Node = { [key: string]: unknown };
+   const place = await Bun.file(`${KERNEL}/place.project.json`).json();
+   const payload = await Bun.file("default.project.json").json();
+   const moved = (node: Node): Node =>
+   	Object.fromEntries(
+   		Object.entries(node).map(([key, value]) => [
+   			key,
+   			key === "$path"
+   				? `${KERNEL}/${value}`
+   				: value && typeof value === "object" && !Array.isArray(value) && !key.startsWith("$")
+   					? moved(value as Node)
+   					: value,
+   		]),
+   	);
+   const tree = moved(place.tree);
+   const commit = Bun.spawnSync(["git", "rev-parse", "--short=7", "HEAD"]).stdout.toString().trim() || "0000000";
+   const id = `baked-${commit}`;
+   tree.ServerStorage = {
+   	$className: "ServerStorage",
+   	...(tree.ServerStorage as Node | undefined),
+   	TypeTorchBackup: {
+   		...payload.tree,
+   		$attributes: {
+   			...(payload.tree.$attributes ?? {}),
+   			ArtifactId: id,
+   			Commit: commit,
+   			Channel: "prod",
+   			BackupArtifactId: id,
+   			BackupBranch: "prod",
+   			BackupChannel: "prod",
+   			BackupAt: new Date().toISOString(),
+   		},
+   	},
+   };
+   const project = { name: place.name, globIgnorePaths: payload.globIgnorePaths, tree };
+   await Bun.write("first-publish.project.json", `${JSON.stringify(project, null, "\t")}\n`);
+   ```
+
+   ```sh
+   bun scripts/first-publish.ts
+   rojo build first-publish.project.json -o first-publish.rbxl
+   ```
+
+   What the kernel checks: the Model must have `Server.boot` and `Client.boot`, its `Channel` attribute
+   must be exactly `prod`, and it may hold only Folders and ModuleScripts. Otherwise the kernel refuses it. The
+   `Backup*` attributes are only labels: the artifact id and the time show in the dev menu, `typetorch servers` and
+   `doctor`. The kernel's place project leaves `KeyAssetId`, `FallbackPublicKey` and `BootstrapHeads` empty, turns
+   `HttpEnabled` on and `LoadStringEnabled` off. Keep it that way.
+
+   `typetorch build` stamps a few more attributes on its own payload (`HealthErrors`, `HealthWindow`,
+   `HealthRollback`; the hot-asset list `Assets`). This Model doesn't have them: the kernel uses its default health
+   window (3 errors in 30 s), and hot assets haven't been tried with a baked build.
+
+   Don't add `ServerStorage.TypeTorchDev` to this file. It is the Studio payload: live servers ignore it, and
+   `doctor` flags a place that ships it. To play in Studio, use [`typetorch serve`](../guides/studio-testing.md).
+
+3. **Publish it (owner).** Open `first-publish.rbxl` in Studio, then **File > Publish to Roblox** onto your experience.
+   If the place already has content built in Studio, don't overwrite it with this file. Open both in Studio and copy
+   over the kernel's folders (`ServerScriptService.TypeTorchKernel`, `ReplicatedStorage.TypeTorchKernelShared`,
+   `ReplicatedFirst.TypeTorchKernelClient`), the `HttpEnabled` / `LoadStringEnabled` settings and
+   `ServerStorage.TypeTorchBackup`, then publish that place. *Not tested:* this hand copy hasn't been tried.
+
+**Check:** join the game from the Roblox app and open F9 > **Server**. You should see, among other lines:
+
+```text
+[TypeTorch] kernel <version> (API <n>) on a public server, branch prod, signed deploys only (keys: none)
+[TypeTorch] this kernel has no KeyAssetId or FallbackPublicKey, so as a prod server it refuses every deploy. ...
+[TypeTorch] nothing runs (the head and the last known good ran nothing): asking the branch's other servers, then the backup
+[TypeTorch] running the backup build baked-<commit> (ServerStorage.TypeTorchBackup, baked <time>)
+```
+
+The warning about keys is expected here. Your game runs and the dev menu opens for you (the experience owner). It shows
+**Running the backup build** under Attention: also expected. `/tt status` answers.
+
+**What players see first.** Players see the kernel's holding screen until the backup runs. This wait hasn't been
+measured for a fresh place. From the kernel's source (0.5.10): the boot waits at most 3 s for its reads (the stored
+head, the keys, the settings), then asks the branch's other servers for about 2 s, then mounts the backup. That makes a
+few seconds on top of a normal join. If the backup can't run at all, players are moved to another server at 15 s.
+
+**Meanwhile the server keeps retrying the real build** (after 15 s, 30 s, then every minute) and keeps the critical
+`backup_build` alert up (it reaches the fleet API once you set one up).
+
+**Moving to real deploys** (not tested end to end yet). This is the planned order:
+
+1. Do steps 6 and 7 (the key and the signing keys).
+2. Run step 8 **without** `--replace-place`, so `kernel deploy` patches the kernel into the published place
+   (`--install` if it says the place has no kernel). It stamps the trust roots. A place published from Studio may have
+   "Allow place to be updated using Save Place API" off: turn it on (Creator Hub > Permissions), or patch a copy with
+   `--place-file` ([migrate](migrate.md#9-install-the-kernel-in-your-place)). Before your first `deploy` there is no
+   kept payload to bake, so it warns and the place keeps your baked build as the backup. `--replace-place` would publish
+   the kernel's bare place instead, without your build and without anything you made in Studio.
+3. Restart the servers (Creator Hub's **Migrate to latest update**, or let the old ones empty). Servers that started
+   before the kernel deploy have no keys and refuse every deploy.
+4. Step 9, the first `deploy`. New servers boot the signed build. Servers running the backup swap to it as soon as
+   their retry loads it.
+5. Make the backup a real build: `bun run typetorch backup refresh` once that build is
+   [proven healthy](../guides/deploy-and-rollback.md#the-backup-build), or the next `kernel deploy`.
 
 ## Next steps
 

@@ -312,6 +312,9 @@ this one). `typetorch servers` counts them (`clients`), with a `client_failed` w
   save stamps the new backup so new servers (framework 0.5.3+) keep adopting the place's copies on that version;
   when it can't, the automatic refresh is skipped with the fix (`typetorch assets sync --deploy <branch>`).
 - `typetorch doctor` shows the backup in the place, with its age. It warns past 30 days.
+- **Before you have keys:** you can bake a build into the place yourself and publish it from Studio, so the game
+  runs on the kernel before the first deploy: [Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys).
+  It runs as the backup (with its alert) until real deploys take over.
 - **Player data:** the backup is an older build. If your data has a schema version, your code must refuse (or migrate)
   data written by a newer version, so a backup that runs against newer player data can't corrupt it.
 
