@@ -7,6 +7,9 @@ project to typetorch", "set up typetorch", "convert to typetorch", "add typetorc
 step that touches Roblox or secrets: API keys, signing keys, Creator Hub settings, publishing the place, deploying,
 approving. You finish with a numbered "What you need to do" list that tells them exactly how.
 
+This covers a **new game** too ("Fresh setup path" below), not only migrations. Read Rules and "What you need to do"
+before you start, whatever the task.
+
 - Human guides: [fresh setup](../getting-started/fresh-setup.md), [migrate](../getting-started/migrate.md) (before/after
   code for every pattern), [player data](../guides/player-data.md), [hot assets](../guides/hot-assets.md).
 - **Today** means it exists in the code now. **Planned** means it doesn't exist yet: never tell the user to use it.
@@ -77,6 +80,14 @@ approving. You finish with a numbered "What you need to do" list that tells them
     the new one, or a dirty/dev build on prod and a deploy without a durable head. When a command refuses, report the
     refusal and its reason to the user ([Operating a live game](../guides/operating-a-live-game.md#recovery)); don't
     retry with the flag.
+11. **The game always runs on the kernel and the framework.** Never replace them with a start script of your own (a
+    `Script` that requires the game's modules, bare `print` instead of the framework's logs), not even for a first
+    test: such a place has no dev menu, no kernel or framework logs and no hot-swap. Rules 1 and 2 say who does keys, deploys and
+    publishes (the user). They don't mean the kernel needs keys to run. The normal path stays the key steps and real
+    deploys in the user's list. Only when the user wants the game playable before the keys exist, build the place with
+    the game baked in as its backup build ([Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys))
+    and put "publish it from Studio" in the user's list. When you can't get the game onto the kernel at all, stop and
+    tell the user what is missing. Don't work around it, and don't publish or deploy yourself.
 
 ## Step 1: Detect
 
@@ -631,7 +642,8 @@ Don't do these; list them in Step 7:
 - write a key or token anywhere; run `typetorch keys ...`, `doctor`, `deploy`, `upload`, `approve`, `promote`,
   `rollback`, `pin`, `settings ...`, `access push`, `assets sync|status`, `kernel deploy`, `kernel restore`,
   `deployments`, `branch ls`, `test --cloud`, `servers`, `report`, `alerts`, `backend setup`, `update`;
-- publish a place; edit the place in Studio (kernel install, data library, `TypeTorchAsset` marks);
+- publish a place (you may build the place file, e.g. for [Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys);
+  the user publishes it); edit the place in Studio (kernel install, data library, `TypeTorchAsset` marks);
 - start `remote-claude`, the analytics server or a tunnel (including `typetorch serve --remote` or `--claude`); press
   the Studio plugin's Upload or Publish to dev; write the analytics settings;
 - push to a remote; add GitHub Actions or any CI workflow.
@@ -783,8 +795,9 @@ kernel lives in the place, so it changes with a place publish and new servers. T
 
 ## Fresh setup path
 
-No game yet ("set up typetorch" in an empty folder). The user's own path is `bunx @typetorch/cli init` (it asks for
-keys and publishes, so it is never yours to run: name it in the final list). Without it:
+No game yet ("set up typetorch" in an empty folder). The default is `bunx @typetorch/cli init`, the user's to run (it
+asks for keys and publishes, so it is never yours: name it in the final list). Never start a game by copying the
+template or another game with `cp`, `rsync` or a zip. Only when the user asks you to set it up without `init`:
 
 1. From the workspace folder:
 
@@ -811,6 +824,10 @@ keys and publishes, so it is never yours to run: name it in the final list). Wit
    `signingPublicKeys`, `keyAssetId` and `fallbackPublicKey` (they are the template's).
 3. Step 5 checks, commit.
 4. Step 7 list (skip data, legacy and kernel-copy items: the new place takes `--replace-place`).
+5. The user wants it playable before the keys exist: build `first-publish.rbxl` as in
+   [Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys) (local steps only),
+   and list "open it in Studio, File > Publish to Roblox" for the user, with that section's way to real deploys (patch
+   `kernel deploy`, not `--replace-place`). Never a hand-written start script instead (rule 11).
 
 ## Optional: Claude Code
 

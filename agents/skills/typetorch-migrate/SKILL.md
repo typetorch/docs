@@ -33,6 +33,11 @@ Before/after code for every pattern: https://github.com/typetorch/docs/blob/main
    `/tt grant`.
 9. No CI for the game, ever (the owner's rule): never add `.github/workflows`, actions or hosted CI to the game repo,
    never suggest them.
+10. The game always runs on the kernel and framework: never a start script of your own instead, not even for a first
+    test. Rules 1-2 make keys, deploys and publishing user steps; the kernel doesn't need keys to run. The key steps
+    and real deploys stay the normal path; only when the user wants the game playable before the keys exist, build
+    the place with the game baked in as its backup (docs `getting-started/fresh-setup.md` "Publish before you have
+    keys") and the user publishes it. If you can't get the game onto the kernel, stop and tell the user.
 
 ## Procedure
 
