@@ -66,7 +66,7 @@ A kind is a reason to notify, declared once in `typetorch.json` and pushed to th
 
 | Field | Meaning |
 |---|---|
-| `text` | the notification string's text: at most 99 characters, `{placeholders}` named `a-z A-Z 0-9 _ -` (1-32 characters). You paste it into the Creator Dashboard ([Templates](#templates)); the backend checks each intent's `params` against its placeholders |
+| `text` | the notification string's text: at most 99 characters, `{placeholders}` named `a-z A-Z 0-9 _ -` (1-32 characters). You paste it into the Creator Dashboard or declare it under `infra.notifications` ([Templates](#templates)); the backend checks each intent's `params` against its placeholders |
 | `template` | the notification string's message id. A kind without one is planned and counted, never sent |
 | `priority` | 0-1000, **lower wins** when several are due for one user on one day. Put event kinds (a new gift) above recurring ones (a streak reminder): a streak can go any day. The backend also **holds the day's slot**: when a send would fill `dailyCap` before a higher-priority intent's window opens (and the cap would not free again before that window ends), nothing is planned (skipped, why `held`) and the user is looked at again when that window opens |
 | `repeat` | `once_ever` (per user, forever), `per_key` (once per intent key, e.g. per gift id), `daily` (at most once a day) |

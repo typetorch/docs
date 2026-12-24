@@ -22,8 +22,8 @@ and every teammate use the same ids.
 }
 ```
 
-A key (`coins_100`) is 1-64 characters of `A-Z a-z 0-9 _ . -`. A product or pass with a price is on sale unless
-`forSale` says otherwise; without a price it is left as it is.
+A key (`coins_100`) is 1-64 characters of `A-Z a-z 0-9 _ . -`. A product or pass with a `price` is on sale unless
+`forSale: false`; without a price it is off sale (its current price is kept), and `forSale: true` needs a price.
 
 ## Plan, then apply
 
@@ -64,8 +64,8 @@ its branch from the lockfile.
 ## Notification strings
 
 Notification strings use an Experimental Roblox API that the spec marks first-party only, but it works with an API key
-(`universe.notification-string:write`): this was proven on 2026-12-24 by creating one on a test universe. So the
-Creator Dashboard step in [Notifications](notifications.md#templates) is no longer needed: declare the string under
+(`universe.notification-string:write`): this was proven on 2026-12-24 by creating one on a test universe. So, with the
+CLI from main, the Creator Dashboard step in [Notifications](notifications.md#templates) is no longer needed: declare the string under
 `infra.notifications`, `apply`, then put its message id from the lockfile into the kind
 (`bun run typetorch notify templates set <kind> <message_id>`).
 
@@ -76,7 +76,7 @@ Creator Dashboard step in [Notifications](notifications.md#templates) is no long
 `legacy-universe:manage` (localization), `universe.notification-string:read/write`. Give only the scopes for the kinds
 you declare; a kind the key can't read shows as unknown (?).
 
-`infra apply` changes the live experience, so it is a user step: agents may edit `typetorch.json` "infra" and read a
-plan the user ran, but don't run `apply` ([agent playbook](../agents/AGENTS.md#step-6-stop-at-user-actions)).
+`infra plan` uses the Open Cloud key and `infra apply` changes the live experience, so both are user steps: agents may
+edit `typetorch.json` "infra" and read a plan the user ran, but run neither ([agent playbook](../agents/AGENTS.md#step-6-stop-at-user-actions)).
 
 Details: the [CLI reference](/reference/cli#infrastructure-as-code).

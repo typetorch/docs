@@ -235,8 +235,8 @@ bun run typetorch hotfix dismiss 3         # close a draft without a fix
 proposal; `approve` shows "drafted by a coding agent from hotfix draft N". `--bisect` and `--twin` add a
 [bisect](deploy-and-rollback.md) and a [twin](studio-testing.md#a-copy-of-a-live-server-twin) of the server that logged
 the top error to the evidence; `--no-agent` stops after the branch and the evidence (write the fix yourself, then
-`--resume`); `--dry-run` shows the plan only. `--yes` skips only the first question: after Claude Code ran, a person
-always answers the second.
+`--resume`); `--dry-run` shows the plan only. The agent run needs a terminal. `--yes` skips the first question (and
+the second with `--no-agent` / `--resume`); after Claude Code ran, a person always answers the second.
 
 For now drafts live in the CLI only: the explorer and the mobile app don't show them, and a proposal can't be approved
 from a phone. Routes: [backend reference](/reference/backend#hotfix-drafts); every flag: the
