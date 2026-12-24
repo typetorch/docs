@@ -233,7 +233,7 @@ what Roblox lists.
 the release (`rel:<seq>`), with a window opening `delayMinutes` later. If that build is **rolled back**
 (auto-rollback, or `typetorch rollback`) within 14 days, the backend drops the waiting intents, cancels the planned
 sends, and cancels each send Roblox still holds (`POST /cloud/v2/notifications/{id}:cancel`, retried 5 times; one it
-can't cancel, or whose time passed first, is logged, shown as "not cancelled" and still delivered; cancels go on while
+can't cancel is logged; it, or one whose time passed first, is shown as "not cancelled" and still delivered; cancels go on while
 sending is paused). So nobody is invited back to a broken build. `typetorch notify status` lists the last
 releases with what each rollback cancelled; so does the Health tab.
 
