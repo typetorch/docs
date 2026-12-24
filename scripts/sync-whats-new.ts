@@ -147,11 +147,12 @@ interface Pending {
 	title: string;
 	text: string;
 }
-function pendingOf(repo: string, title: string, range: string[]): Pending[] {
+function pendingOf(repo: string, title: string, range: string[], after = ""): Pending[] {
 	const out: Pending[] = [];
 	for (const line of git(repo, ["log", "--no-merges", "--format=%cs%x09%s", ...range]).split("\n")) {
 		if (!line) continue;
 		const [date, subject] = line.split("\t");
+		if (date <= after) continue;
 		const pr = subject.match(/\(#(\d+)\)\s*$/)?.[1];
 		const reworded = pr && PENDING_REWORD[`${repo}#${pr}`];
 		const text = clean(reworded ? `${reworded} (#${pr})` : subject, repo);
@@ -162,7 +163,7 @@ function pendingOf(repo: string, title: string, range: string[]): Pending[] {
 const newestRelease = all.flatMap((p) => p.releases.map((r) => r.date)).sort().at(-1);
 const pending: Pending[] = [
 	...all.flatMap((pkg) => (pkg.releases[0] ? pendingOf(pkg.repo, pkg.title, [`v${pkg.releases[0].version}..${MAIN}`]) : [])),
-	...(newestRelease ? pendingOf("backend", "Backend", [MAIN, `--since=${newestRelease}T23:59:59`]) : []),
+	...(newestRelease ? pendingOf("backend", "Backend", [MAIN, "-n", "200"], newestRelease) : []),
 ];
 
 const lines: string[] = [

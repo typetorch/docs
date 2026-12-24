@@ -157,8 +157,8 @@ bun run typetorch preview stop --all
 - **Turn it on per place:** `"preview": { "enabled": true }` in `typetorch.json`. A Team Test server uses the place's
   real DataStores and MemoryStores and runs any Luau you send, so turn it on for a test or dev place only, never for a
   production game.
-- **Default branch only, for now** (`defaultBranch` in `typetorch.json`, usually `prod`). The kernel boots it on the server, so the preview runs exactly the
-  live head. Other branches are refused before a server starts.
+- **Default branch only, for now** (`defaultBranch` in `typetorch.json`, usually `prod`). The kernel boots it on the
+  server, so the preview runs exactly the live head. Other branches are refused before a server starts.
 - `exec` prints output in order, then the returned values (`--json` for one object). Each entry is its own sandboxed
   task: locals end with the entry, and it can't `require` the game's modules. `vars.name = value` keeps a value between
   entries.

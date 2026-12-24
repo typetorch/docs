@@ -932,13 +932,14 @@ service that uses tags.
 > `onInit` and `onStart` run there against your **real DataStores, MemoryStores, MessagingService and HTTP
 > endpoints**. No player joins, and place scripts don't run.
 >
-> `TypeTorch.channel` is `dev` in the test (CLI 0.7.3+; older CLIs report the branch's channel), so stores you
-> split by channel point at dev data. Everything else is your live game's.
+> In this classic test `TypeTorch.channel` is `dev` (CLI 0.7.3+; older CLIs report the branch's channel), so stores
+> you split by channel point at dev data. Everything else is your live game's.
 >
 > With CLI 0.22 and kernel 0.5.11 (merged, not on npm yet) the cloud test is a **swap rehearsal** when it can run: the
 > place's real kernel boots your live build on a Team Test server and hot-swaps it to the new one. That is a real
-> server, so place scripts do run there. `TypeTorchTest` is true there before the swap, so the same guard covers the
-> new build.
+> server: place scripts run there, and it runs with the branch's real channel (`prod` on prod), so channel-split
+> stores point at prod data. `TypeTorchTest` is set when the rehearsal begins, before the swap: the new build sees it
+> (the live build's own boot there doesn't), so the same guard covers the new build and is the only one that does.
 
 The test sets an attribute your code can check:
 

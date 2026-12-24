@@ -327,7 +327,8 @@ Add these permissions and select your experience where asked:
   deploy number (`#seq`) from the game's DataStore: the kernel's records of past deploys, and a counter the CLI claims
   atomically. That's what the DataStore scopes are for. Without them a deploy uses only your PC's log (fine while you
   deploy from one machine), and the deploy warns and uses this machine's log only.
-- **Not needed:** `universe:write` and `universe:read` (ConfigService), except `universe:write` for `init --new-experience`. Since kernel 0.3.8 TypeTorch keeps no
+- **Not needed:** `universe:write` and `universe:read` (ConfigService), except `universe:write` for
+  `init --new-experience`. Since kernel 0.3.8 TypeTorch keeps no
   ConfigService keys: dev access, the fleet API and the analytics settings live in one
   [signed settings record](../guides/settings.md) in the game's DataStore.
 - **Not available to API keys today:** `legacy-asset:manage`, the download of a place file. `kernel deploy` doesn't need it:

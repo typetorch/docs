@@ -167,7 +167,8 @@ server is always stopped, also on a failure or Ctrl+C. Measured on the test plac
   `OPENCLOUD_GAMESERVERS_KEY`, else the assets key, with `universe.place.luau-execution-session:read` + `:write` and
   edit access to the universe.
 - **Fallback:** the classic test runs instead, with one line saying why, when the Game Server API refuses the key, the
-  branch has no live build to swap from, this machine has no signing keys for the place, the server can't be created
+  branch has no live build to swap from, the branch isn't the place's default branch (the kernel boots the default
+  branch on the server), this machine has no signing keys for the place, the server can't be created
   (Roblox allows at most 5 Team Test servers per place; rate limits), or the place's kernel is older than 0.5.11. It
   falls back only before the rehearsal starts: a rehearsal that ran and failed fails the gate.
 - `--classic-test` (on `test`, `deploy`, `promote`, `rollback`, `approve` and `deploy --reupload`) runs only the
