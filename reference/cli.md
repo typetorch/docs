@@ -256,6 +256,7 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 
 | Command | Does |
 |---|---|
+| `typetorch infra plan\|apply [--branch <name>] [--prune] [--yes]` | infrastructure as code: products, passes, badges, localization entries and notification strings from typetorch.json "infra" (see "Infrastructure as code") |
 | `typetorch init [--dir <folder>] [--phase <name>] [--answers <file>] [--agent] [--teardown] [--new-experience [--group <id>] [--template <placeId>] [--experience-name <name>] [--dry-run]]` | the guided setup, from an empty folder to a live game (see "Setup"); `--new-experience` creates the experience through Open Cloud instead of asking for its URL; `--agent` prints `AGENT_PROMPT.md` again; `--teardown` removes the backend step 6 installed (asks first; its data only when you say so) |
 | `typetorch build [--branch <b>] [--channel prod\|dev] [--clean] [--no-minify]` | writes `src/shared/build.ts`, runs the compiler (goblox when installed, else rbxtsc; `bun run build` if the repo has a build script), and rojo-builds `.typetorch/payload.rbxm` with the identity stamped on the root; checks it holds only Folders and ModuleScripts; writes `.typetorch/payload.json`. `--clean`: `git clean -fdX` out/ and include/ first, then restore the build cache |
 | `typetorch upload [--branch <b>] [--channel prod\|dev] [--no-build] [--no-minify] [--moderation-timeout <s>]` | clean build, upload as a new Model asset, wait for moderation; no deploy (then `promote` it) |
@@ -266,6 +267,7 @@ show whether signing is ready, with placeholders instead of real signatures. Any
 | `typetorch deployments [--branch] [--limit n]` | deployment history with git identity; `*` = each branch's live head; lists uploads that never went out |
 | `typetorch join-url --branch <b> [--asset id] [--web]` | a `roblox://` link (Win+R) that puts a dev straight on a new reserved server of that branch (framework 0.7.8+ in the build the landing server runs); `--web` = the roblox.com start link |
 | `typetorch preview <branch> [--keep <min>] [--detach] [--no-logs]` / `preview exec [code\|-f file] [--server <jobId>] [--timeout <s>]` / `logs [--since n] [--all]` / `list` / `stop [jobId\|--all]` | a live Team Test server running the branch, for you or an agent to run Luau on (one-shot or a REPL); stopped on exit, Ctrl-C or after `--keep` idle minutes. Test/dev places only (`"preview": { "enabled": true }`); see "Preview" |
+| `typetorch twin <jobId> [--keep <min>] [--run <file.luau>]... [--save <file>] [--capture-only]` / `twin --from-file <file> [...]` | copy a live server's state (the kernel's persist store and the game's `TypeTorch.twin` hooks) into a new Team Test server running the same build, to reproduce a bug there; kernel 0.5.13+, framework 0.7.9+; see "Twin" |
 | `typetorch branch ls` | branches (the kernel's DataStore heads and this machine's log), channels, heads, signed or not, live servers per branch; warns from 28 of the kernel's 32 stored branches |
 | `typetorch branch rm <branch>` | removes a dev branch's head from the DataStore heads (y/N or `--yes`; `--dry-run`). Refuses the default and prod-channel branches, a branch live servers run (the fleet API; without it only with `--force`), and a head that changed meanwhile. Servers' MemoryStore copy keeps it until it expires (up to 45 days) |
 | `typetorch settings status` / `get [field\|game.<key>]` / `set game.<key> <json\|->` / `unset <field>` / `push` | the signed settings record (see "Settings"); `push` writes `defaultBranch`, `channels` and dev access from typetorch.json. `--dry-run`, `--force`, `--no-ping` |
@@ -848,6 +850,46 @@ instead if you don't want the devDependency.
   follows you between Edit and Play (serve keeps it per user while remote-claude runs). Replies stream to the tab over
   a WebSocket (`/tt/claude/stream`, through the tunnel too), so they show as Claude writes them.
 
+### Infrastructure as code
+
+`typetorch infra plan` / `apply` manage what the experience sells and shows from typetorch.json "infra": developer
+products, game passes, badges, localization entries and notification strings. The ids go into
+`typetorch.infra.lock.json`, which you commit, so the game code and every teammate use the same ids.
+
+```jsonc
+"infra": {
+  "products": { "coins_100": { "name": "100 Coins", "price": 25, "branches": { "dev": { "price": 5 } } } },
+  "passes": { "vip": { "name": "VIP", "price": 199 } },
+  "badges": { "first_win": { "name": "First win", "description": "Win a round" } },
+  "localization": { "entries": { "shop.title": { "source": "Shop", "translations": { "tr": "Mağaza" } } } },
+  "notifications": { "streak": { "content": "Your {streak-days} day streak ends soon" } }
+}
+```
+
+- `plan` only reads. It marks each item as create (+), update (~), adopt (=, an existing item with the same name that
+  the lockfile doesn't list yet), prune (-), blocked (!) or unknown (?, the key couldn't read that kind).
+- `apply` asks y/N at a terminal (`--yes` anywhere else). It writes each new id to the lockfile right away and never
+  retries a create.
+- Nothing is deleted unless you pass `--prune`, and prune touches only what the lockfile lists. Roblox has no delete
+  API for products, passes or badges, so prune takes products and passes off sale and disables badges.
+  Notification strings are archived and localization entries deleted.
+- Branches: a price override is a separate product or pass (`"coins_100@dev"` in the lockfile), created by
+  `--branch dev`. A dev price experiment never changes what prod players pay.
+- It never spends Robux. A badge beyond the universe's free daily quota is blocked (create it in Creator Hub). Each
+  create sends `expectedCost: 0`, which Roblox rejects rather than charging. This is covered by tests; no badge has
+  been created live yet.
+- Localization: plan doesn't look up the game's table when the lockfile has no `tableId` yet, because Roblox's lookup
+  creates the table if it's missing. A translation into a language the experience doesn't offer is refused
+  (`LocalizationTargetNotSupported`): add the language in Creator Hub first.
+- Not managed: matchmaking config (Roblox's API for it is first-party OAuth only).
+- Notification strings use an Experimental API that the spec marks first-party only, but it works with an API key
+  (`universe.notification-string:write`): proven 2026-12-24 by creating one on a test universe. So `typetorch notify
+  templates` no longer needs the Creator Dashboard step. Put the message id from the lockfile in
+  `notifications.kinds.<kind>.template`.
+- Key: `OPENCLOUD_INFRA_KEY`, else `OPENCLOUD_API_KEY`. Scopes: `developer-product:read/write`, `game-pass:read/write`,
+  `legacy-universe.badge:write` and `:manage-and-spend-robux` (free creates only), `legacy-universe:manage`
+  (localization), `universe.notification-string:read/write`.
+
 ### Hot assets
 
 Builders edit models and UI templates in the real place and publish it as usual; running servers pick up the new
@@ -1067,6 +1109,42 @@ for a production game. Only TEAM_TEST servers are started (`OPENCLOUD_GAMESERVER
 **Agents.** `typetorch mcp` has `preview_start { branch, keepMinutes? }`, `preview_exec { code, server?,
 timeoutSeconds? }`, `preview_logs { server?, since?, limit? }` and `preview_stop { server? }`. The MCP server keeps the
 servers it started alive until they are idle for `keepMinutes`, and stops all of them when it exits.
+
+### Twin: a live server's state in a sandbox (plans/41)
+
+`typetorch twin <jobId>` copies one live server's state into a fresh **Team Test** server running the same build, so
+a bug seen on that server can be reproduced on demand (kernel 0.5.13+ on the place, framework 0.7.9+ for the game's
+own state). `typetorch servers` lists the JobIds.
+
+1. **Capture.** A Game Server API task on `<jobId>` hands the kernel's attribute box (the swap rehearsal's protocol)
+   a `capture` ticket signed with the place's prod keys (`--key-file` / `--fallback-key-file`, as for a prod deploy;
+   one-time nonce, expires in 14 minutes, bound to that JobId). The kernel snapshots its persist store (minus its own
+   keys) and every hook the game registered with `TypeTorch.twin.register(name, { snapshot, restore })`, replaces
+   every secret it knows with `"<redacted>"`, `SerializeValue`s and zstd-compresses each part (Vector3, CFrame and
+   the other datatypes survive; Instances and functions are dropped and listed) into one TTW1 container: at most
+   4 MiB a part, 24 MiB in all. It holds it in memory for 10 minutes; the task reads it back in chunks (more tasks
+   when it is over 3 MiB) and the CLI checks its SHA-256.
+2. **Restore.** A Team Test server starts on the snapshot's place version (`GameServers.withServer`: always stopped,
+   on a failure and on Ctrl+C too). When its kernel has a generation running, a `restore` ticket (this JobId, the
+   build, the container's SHA-256 and length) opens the upload; the kernel checks the hash, puts the persist store
+   back, swaps to the snapshot's build through its real swap path and calls each hook's `restore`. The CLI prints
+   what each hook said and what the capture dropped. Exit code 1 when the restore or a `--run` failed.
+3. **Use it.** `--run file.luau` runs a file on the twin like `preview exec -f` (prints, returns, errors; sandboxed:
+   no `require` of game modules). `--keep <min>` keeps it as a **preview**: `typetorch preview exec --server <jobId>`
+   reaches it from another terminal (places with `"preview": { "enabled": true }`), and it is stopped after `<min>`
+   minutes without an exec (at most 120 in all), on Ctrl+C or on `preview stop`.
+
+`--save <file>` keeps the snapshot (mode 0600), `--capture-only --save <file>` captures without a twin, and
+`--from-file <file>` restores a saved one later. A snapshot of another place is refused.
+
+**Player data.** A snapshot holds whatever the persist store and the hooks hold, often player data. TypeTorch stores
+none of it at rest: no DataStore, MemoryStore or backend copy; the CLI's own copy is a 0600 file in the state dir,
+deleted when the command ends unless `--save`. Roblox keeps each task's results (the snapshot's chunks) for 24 hours,
+readable with the universe's `luau-execution-session:read` scope, whose holders can run code on its servers anyway.
+Keep `--save` files private and delete them once the bug is found; for an erasure request, delete them too (nothing
+else holds the copy after 24 hours). A twin is a Team Test server of the **same place**: it uses the place's real
+DataStores, so a game's restore hook and its saving code must check `TypeTorch.twin.isTwin()` and never write
+restored player data back to them.
 
 ### Fleet: servers, reports, alerts, --wait and automatic rollback
 
