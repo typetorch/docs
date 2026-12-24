@@ -30,8 +30,10 @@ end-to-end check.
 
 1. **The backend** (`typetorch backend setup`, [Fleet and alerts](fleet-and-alerts.md)) with an Open Cloud key that has
    the scope `user.user-notification:write`: `OPENCLOUD_NOTIFY_KEY` in the backend's environment, else its
-   `OPENCLOUD_API_KEY`. `typetorch doctor` checks the scope on the same-named key in your game repo's `.env` (an empty
-   request that can't send anything).
+   `OPENCLOUD_API_KEY`. Add `user.user-notification:read` too: the backend then asks Roblox who opted in
+   ([Opt-in check](#opt-in-check-scheduled-sends-and-releases)) instead of learning it from failed sends.
+   `typetorch doctor` checks both scopes on the same-named key in your game repo's `.env` (an empty request that can't
+   send anything, and a read of one opt-in).
 2. **The kinds** in `typetorch.json` (below), each with its `text`.
 3. **The notification strings**: `typetorch notify templates`, make each one in the Creator Dashboard, then
    `typetorch notify templates set <kind> <message_id>` ([Templates](#templates)). Then `typetorch notify push`.
@@ -73,6 +75,8 @@ A kind is a reason to notify, declared once in `typetorch.json` and pushed to th
 | `category` | Roblox's dashboard groups impressions and clicks by it; default the kind name |
 | `allowTemplate` | `want(user, kind, { template })` may pick another message id for this kind. A game-supplied message id that Roblox doesn't know halts only that message id, not the kind |
 | `beats` | `{ "kinds": ["streak"], "withinHours": 4 }`: outranks those kinds only within its last N hours. Off by default |
+| `schedule` | `true`: hand each send to Roblox when it is planned, with its time as `scheduleTime`, instead of holding it until then. A rollback can cancel it ([below](#opt-in-check-scheduled-sends-and-releases)). Off by default |
+| `release` | makes it a "new update" kind the backend sends on its own: `{ "branch": "prod", "on": ["promote"], "seenWithinDays": 30, "delayMinutes": 10, "windowHours": 48 }` (defaults shown; `on` may also list `deploy`). Needs `repeat: "per_key"`, a `text` without `{placeholders}`, and no `allowTemplate` |
 
 Top level: `dailyCap` 1-3 (only 1 matters while Roblox allows 1), `quietAfterLeaveMinutes`, `lapse` (in ascending
 days; players who drift away hear from you less, then not at all), `unopenedBackoff` (after N unopened sends in a row,
@@ -202,6 +206,41 @@ A tap that verifies also marks the join row: `from = "notification"`, `nid`, `nk
 row gives its length, and every other row of that session shares its `sid`, so "what they did after the tap" is a join on
 `sid`. The rows are listed in [Analytics: notification rows](analytics.md#notification-rows).
 
+## Opt-in check, scheduled sends and releases
+
+**Opt-in check.** With `user.user-notification:read` on the key, the backend asks Roblox
+(`GET /cloud/v2/notification-opt-in`) whether a player opted in before it sends, and keeps the answer for a day. A player
+who isn't opted in gets no send (`cancelled`, code `not_opted_in`; the intent stays pending) and is asked again the next
+day, not muted for a week. It also fills the opt-in list on its own: each planner tick checks up to 20 players seen in
+the last 30 days whose answer is a week old or missing (row `optin_checked`). The Subscribers tab says where each
+answer came from (`check` or `inferred`).
+
+Without the scope Roblox answers 401/403. The backend then logs one warning, falls back to learning opt-in from failed
+sends (the 7-day mute, [S1](#open-questions-spikes)) and asks again an hour later. `typetorch notify status`,
+`typetorch doctor` and the Health tab show it. `TYPETORCH_NOTIFY_OPTIN_CHECK=0` in the backend's environment turns the
+check off.
+
+**Scheduled sends** (`"schedule": true`). A send planned more than 2 minutes ahead goes to Roblox at once with
+`scheduleTime` = its planned time (the player's usual play hour, from the analytics when the backend has no hour yet).
+Roblox holds it (status `scheduled`) and delivers it then; the backend counts it as sent once that time passes.
+Roblox allows **3 pending notifications per player per experience**: past that, the send waits in the backend and goes at
+its time, as before. If Roblox refuses scheduling, the backend stops handing off for 6 hours (status shows it) and sends
+at the time instead. Dry run never hands off. `GET /v1/notify/scheduled?uid=` lists a player's held sends, ours next to
+what Roblox lists.
+
+**Releases and rollbacks** (a kind with `release`). When the backend sees a deploy event for the kind's branch (a
+`promote` by default), it queues one intent per player seen within `seenWithinDays` who hasn't opted out, keyed by
+the release (`rel:<seq>`), with a window opening `delayMinutes` later. If that build is **rolled back**
+(auto-rollback, or `typetorch rollback`) within 14 days, the backend drops the waiting intents, cancels the planned
+sends, and cancels each send Roblox still holds (`POST /cloud/v2/notifications/{id}:cancel`, retried 5 times; one it
+can't cancel is logged, shown as "not cancelled" and still delivered). So nobody is invited back to a broken build. `typetorch notify status` lists the last
+releases with what each rollback cancelled; so does the Health tab.
+
+```jsonc
+"update": { "text": "A new update is out!", "template": "<message_id>", "priority": 40, "repeat": "per_key", "schedule": true,
+            "release": { "branch": "prod" } }
+```
+
 ## Commands
 
 All of them use `typetorch.json` `backend.url` and `TYPETORCH_ADMIN_TOKEN` from the game repo's `.env`.
@@ -211,7 +250,7 @@ bun run typetorch notify push                       # typetorch.json notificatio
 bun run typetorch notify push --dry-run             # show what would be pushed
 bun run typetorch notify templates                  # each kind's text to paste in the Creator Dashboard
 bun run typetorch notify templates set streak <message_id>   # write the new id into typetorch.json
-bun run typetorch notify status                     # on / paused, dry run, rate, keys (set or not), queue, 24 h, each kind
+bun run typetorch notify status                     # on / paused, dry run, rate, keys, queue, 24 h, opt-in check, scheduled, releases, each kind
 bun run typetorch notify test 123456789 gift_new --param gift="5 Z-Coins" --data mail:42
 bun run typetorch notify send 123456789 <message_id> --param name=value
 bun run typetorch notify key rotate
@@ -432,8 +471,9 @@ Settled (measured on a test universe, 2026-11-07):
 - **S4, desktop**: the launch data arrives on a tap (desktop app and browser) once `join_experience` is inside `payload`;
   at the top level Roblox drops it silently (the backend sends the nested shape since 2026-11-07).
 
-- **S1, not opted in**: HTTP 400 `FAILED_PRECONDITION` "not opted in". The backend mutes the user for 7 days and writes
-  `optin_inferred {state: "not_subscribed"}`.
+- **S1, not opted in**: HTTP 400 `FAILED_PRECONDITION` "not opted in". The backend writes
+  `optin_inferred {state: "not_subscribed"}` and mutes the user for 7 days (for a day when the
+  [opt-in check](#opt-in-check-scheduled-sends-and-releases) works, which should catch it before the send).
 - **S1b, wrong message id**: HTTP 404 `NOT_FOUND`: [a halted kind](#a-halted-kind-bad-template).
 - **S2, rate limit**: 4000 requests a second per key. Every answer says so in its `x-ratelimit-limit`,
   `x-ratelimit-remaining` and `x-ratelimit-reset` headers, and the backend paces itself by them (never more in a window
