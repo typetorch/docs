@@ -82,7 +82,7 @@ flowchart LR
 | [Cross-server messages](guides/messaging.md) | `TypeTorch.messaging` (one kernel-held topic, dev branches kept off prod, limits), `TypeTorch.servers()` |
 | [Player data](guides/player-data.md) | the swap-safe data pattern (library writes as DataHost jobs or `TypeTorch.runDetached`), ProfileStore and ProfileService examples, the cloud test and developer product receipts |
 | [Loading screens](guides/loading-screen.md) | your own loading screen: `ClientReady`, `Holding`, `TypeTorchBootScreen`, `TypeTorchKernelScreen` |
-| [Hot assets](guides/hot-assets.md) | models and UI templates from the place, updated live with `hotAsset()`; from the CLI or the Studio plugin |
+| [Hot assets](guides/hot-assets.md) | models and UI templates from the place, updated live with `hotAsset()`; from the CLI or the Studio plugin; `typetorch assets rollback` |
 | [The dev menu](guides/dev-menu.md) | every tab, owners and devs, the dev-only tools, the command palette, the `/tt` commands |
 | [Player feedback](guides/feedback.md) | `TypeTorch.feedback().submit(player, { rating, text, topic, ctx })`, rating scales (thumbs, stars, a labelled scale) in `game.feedback`, rate limits, the Feedback page, moving from a custom event |
 | [Coming from Flamework](guides/from-flamework.md) | `typetorch migrate --from flamework` (the codemod and its report), `createFlameworkCompat`, the mapping |
@@ -91,7 +91,7 @@ flowchart LR
 
 | Guide | What it covers |
 |---|---|
-| [Deploy and rollback](guides/deploy-and-rollback.md) | deploy, the compiler (goblox or rbxtsc), the production pack (darklua), approval, safe deploys (cloud test, health window, `--wait` and automatic rollback, reports), promote, rollback, deploy marks on the backend, the backup build (automatic refresh, `--reupload`), the build cache, pins, kernel updates |
+| [Deploy and rollback](guides/deploy-and-rollback.md) | deploy, the compiler (goblox or rbxtsc), the production pack (darklua), approval, safe deploys (cloud test: swap rehearsal or classic, health window, `--wait` and automatic rollback, reports), promote, rollback, `typetorch bisect`, deploy marks on the backend, the backup build (automatic refresh, `--reupload`), the build cache, pins, kernel updates |
 | [Branches and channels](guides/branches-and-channels.md) | `prod` and `dev`, private servers on a branch, `/tt new`, owners switching any server in place, `branch rm` |
 | [Prod signing](guides/prod-signing.md) | the Root Key and Fallback Key, `typetorch keys`, kernel 0.3 verification, bootstrap heads, the boot fail-safe |
 | [Settings](guides/settings.md) | the signed settings record: dev access, backend, the analytics dials, your own live values (`liveConfig`), the reserved game keys (`tt.events`, `feedback`), `typetorch settings` |
@@ -101,7 +101,7 @@ flowchart LR
 
 | Guide | What it covers |
 |---|---|
-| [Live servers and alerts](guides/fleet-and-alerts.md) | the fleet API, `typetorch servers`, `report`, `alerts`, server lost and stuck, backend alerts, the deploy history, webhooks, error logs, debug bundles, remote debug, debugging endpoints |
+| [Live servers and alerts](guides/fleet-and-alerts.md) | the fleet API, `typetorch servers`, `report`, `alerts`, server lost and stuck, backend alerts, the deploy history, webhooks, error logs, Roblox crash dumps, debug bundles, remote debug, debugging endpoints |
 | [Live debug](guides/live-debug.md) | game-declared read-only commands, streams and Fleet columns, the live map of one server or all of them, limits and safety rules |
 | [The explorer](guides/explorer.md) | the backend's web app: sign-in and roles, every page, the filter bar, the command palette, compare and explain, deploy markers, saved queries |
 | [Analytics](guides/analytics.md) | `AnalyticsEngine`, the event format, positions, the join row and its raw join data (`jd`), DuckDB or Basin, the analytics dials, experiments and live overrides (`typetorch experiment`), queries, node graphs, privacy, a local quick start |
@@ -118,7 +118,7 @@ flowchart LR
 
 | Guide | What it covers |
 |---|---|
-| [Testing in Studio](guides/studio-testing.md) | `typetorch serve` and the Studio plugin: your local code with the real kernel, live reload in a playtest, agents driving Studio, a Studio on another machine |
+| [Testing in Studio](guides/studio-testing.md) | `typetorch serve` and the Studio plugin: your local code with the real kernel, live reload in a playtest, agents driving Studio, a preview server without Studio (`typetorch preview`), a Studio on another machine |
 | [remote-claude](guides/remote-claude.md) | prompt Claude Code from inside a dev server or from Studio (`serve --claude`): Live and Code modes, screenshots, Toolbox |
 
 **Mobile app** (Android, early; the APK is not on Play yet)
@@ -195,7 +195,7 @@ These Markdown files are also the site at [www.typetorch.dev](https://www.typeto
 served by a Cloudflare Worker. `bun install`, then `bun run docs:dev` for a live preview, `bun run docs:build` to build
 (dead links fail it). New pages go into `.vitepress/sidebar.ts`. `bun run sync:reference` copies the public package
 READMEs into `reference/`; `bun run sync:whats-new` writes `whats-new.md` (the What's new page) from each package
-checkout's release tags next to this repo (`git fetch --tags` there first). `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
+checkout's release tags next to this repo, plus what is merged on each `origin/main` but not released yet (`git fetch --tags` there first; `--local=<folder>` for checkouts elsewhere). `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
 `cloudflare.config.ts`; needs `cf auth login` and Node 22.18+); `bun run deploy:check` is the dry run.
 
 ## Logo

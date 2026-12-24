@@ -21,6 +21,29 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 | [@typetorch/dev-server](https://www.npmjs.com/package/@typetorch/dev-server) | [0.4.0](#dev-server-040) | 2026-12-08 |
 | Studio plugin | [0.7.3](#studio-plugin-073) | 2026-12-08 |
 
+## Merged, not released yet {#unreleased}
+
+On each repo's `main` branch, but in no npm release yet: `bun update` doesn't bring these until the next release.
+The backend has no npm releases: a backend running from `main` (or a Docker image built from it) has them.
+
+### 2026-12-24 {#unreleased-2026-12-24}
+
+- **Kernel:** Swap rehearsal box with signed tickets (kernel 0.5.11) ([#24](https://github.com/typetorch/kernel/pull/24))
+- **CLI:** init: create the experience from the terminal (no Studio needed): `new` / --new-experience ([#66](https://github.com/typetorch/cli/pull/66))
+- **CLI:** `typetorch preview` — a live server you (or an agent) can run Luau on ([#67](https://github.com/typetorch/cli/pull/67))
+- **CLI:** Swap rehearsal as the default cloud test, --classic-test (CLI 0.22) ([#59](https://github.com/typetorch/cli/pull/59))
+- **CLI:** `typetorch bisect` — find the first bad build, 5 uploaded builds tested at once ([#65](https://github.com/typetorch/cli/pull/65))
+- **CLI:** `typetorch assets rollback` — pin hot assets back without a re-upload ([#63](https://github.com/typetorch/cli/pull/63))
+- **CLI:** Game Server API client: Team Test servers for the swap rehearsal and preview ([#62](https://github.com/typetorch/cli/pull/62))
+- **CLI:** notify: schedule/release kinds, opt-in check and releases in status, doctor's opt-in scope ([#61](https://github.com/typetorch/cli/pull/61))
+- **CLI:** Say how many servers Roblox saw the build crash ([#60](https://github.com/typetorch/cli/pull/60))
+- **Backend:** Notifications: cancel a release's sends when its build is rolled back, ask Roblox who opted in, send at each player's hour ([#102](https://github.com/typetorch/backend/pull/102))
+- **Backend:** Roblox crash dumps: which build crashed which servers, with an alert ([#101](https://github.com/typetorch/backend/pull/101))
+
+### 2026-12-08 {#unreleased-2026-12-08}
+
+- **Dev server:** Glob: an unclosed [ is a literal [, as Bun.Glob 1.4.4 and POSIX; publish on Bun 1.4.4 ([#13](https://github.com/typetorch/dev-server/pull/13))
+
 ## Recent releases
 
 | Date | Package | Version | Highlights |

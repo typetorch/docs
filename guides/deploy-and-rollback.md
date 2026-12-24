@@ -17,7 +17,7 @@ What `deploy` does, in order:
    checks it holds only Folders and ModuleScripts.
 2. **Upload** as a new private Model asset owned by `creator`, and wait until moderation says Approved.
 3. Log it as "uploaded" (`uploads.jsonl` in the state dir), so a later step can't lose it.
-4. **Cloud test** (always for prod-channel branches; [below](#the-cloud-test)): the build boots headless in your place.
+4. **Cloud test** (always for prod-channel branches; [below](#the-cloud-test)): a swap rehearsal on a Team Test server, or the classic headless boot in your place.
 5. **Approval** (below): a y/N at your terminal, or a proposal.
 6. **Sign** (prod-channel branches only; [Prod signing](prod-signing.md)).
 7. Take the next `#seq` (claimed from the game's DataStore), publish the deploy message, store the head in the game's
@@ -27,7 +27,7 @@ What `deploy` does, in order:
 
 Live servers on that branch swap within about 1 to 2 seconds; public servers wait a random 0 to 10 s first so they
 don't all load at once. Measured end to end: about 7 to 9 seconds from the command to players on the new build, plus
-about 11 s for the cloud test on prod.
+about 11 s for the classic cloud test on prod (about 22 s for a swap rehearsal).
 
 Useful flags: `--branch <b>`, `--channel prod|dev`, `--message <text>` (shown in the dev menu), `--no-build` (deploy
 the last build), `--force` (a dev-channel or dirty build to a prod-channel branch), `--test` /
@@ -148,24 +148,70 @@ A bad build should never take a game down. Five layers catch it, from before the
 
 ### The cloud test
 
-Before anything is published, the CLI boots the uploaded build in one Open Cloud **Luau Execution** task on your
-place's latest published version (what live servers run): it loads it the way servers do, runs the kernel's mount
+Before anything is published, the CLI tests the uploaded build on your place's latest published version (what live
+servers run). Since CLI 0.22 (merged, not on npm yet) there are two kinds, and the CLI picks the first that can run:
+
+**Swap rehearsal (the default when it can run).** The CLI starts a real **Team Test** server through Roblox's Game
+Server API (experimental). The place's real kernel boots there and runs the branch's live build. A known value goes
+into its persist store, then the kernel hot-swaps to the candidate through its real swap path. The CLI reports boot
+errors, errors during the run, the **swap time**, whether the persist value crossed the swap, a clean stop within the
+kernel's deadline, and server memory before and after. Errors after the stop and leftover instances are warnings. The
+server is always stopped, also on a failure or Ctrl+C. Measured on the test place: 21.8 s in all, the swap itself
+0.76 s.
+
+- The kernel moves to the candidate only after it accepts a **ticket signed with the place's prod keys**. The ticket
+  names that server's JobId, the live build and the candidate, and is valid 14 minutes. The kernel swaps to no other
+  build, and that server's fleet alerts, error reports and debug bundles are off while it runs.
+- It needs kernel **0.5.11+** in the place (merged, not on npm yet; then `typetorch kernel deploy`), the signing key
+  files for the place on this machine ([Prod signing](prod-signing.md)), and a key that may use the Game Server API:
+  `OPENCLOUD_GAMESERVERS_KEY`, else the assets key, with `universe.place.luau-execution-session:read` + `:write` and
+  edit access to the universe.
+- **Fallback:** the classic test runs instead, with one line saying why, when the Game Server API refuses the key, the
+  branch has no live build to swap from, this machine has no signing keys for the place, the server can't be created
+  (Roblox allows at most 5 Team Test servers per place; rate limits), or the place's kernel is older than 0.5.11. It
+  falls back only before the rehearsal starts: a rehearsal that ran and failed fails the gate.
+- `--classic-test` (on `test`, `deploy`, `promote`, `rollback`, `approve` and `deploy --reupload`) runs only the
+  classic test.
+- Results go to `tests.jsonl` with `"mode": "rehearsal"` and `swapSeconds`.
+- **Limit:** the CLI reads the result from the Team Test server itself. Game code on that server could write a fake
+  "pass" and hide a failing build. It can't make the kernel swap to a build the signed ticket doesn't name.
+
+**Classic test.** One Open Cloud **Luau Execution** task loads the build the way servers do, runs the kernel's mount
 checks, boots the server side with a stub kernel (`onInit`, `onStart`), requires every Shared module, runs it for 5 s,
 stops it, and boots it a second time as a swap would. Any error fails it. It takes about 11 s.
+
+For both:
 
 - **Always on for prod-channel deploys and promotes.** Elsewhere add `--test`. A pass of the same asset in the last 24
   hours counts.
 - `--skip-test "<reason>"` publishes without it; the reason goes into the deploy log.
-- `bun run typetorch test --cloud [<artifact>]` runs it alone.
-- **Your code runs against real data there:** DataStores, MemoryStores, MessagingService and HttpService work in a
-  task (with no players). Place scripts don't run. Code that must not run in the test can check
-  `workspace:GetAttribute("TypeTorchTest")`: [what to guard](../getting-started/migrate.md#the-cloud-test-runs-your-game-code).
-- **It runs as channel `dev`** (CLI 0.7.3+): the stub kernel reports `TypeTorch.channel = "dev"` (a reserved
-  server) whatever the branch, so stores you split by channel point at dev data. The payload's own `Channel` is still
-  checked (prod branches take only prod builds).
+- `bun run typetorch test --cloud [<artifact>]` runs it alone (`--classic-test` for the classic one).
+- **Your code runs against real data there:** DataStores, MemoryStores, MessagingService and HttpService work (with no
+  players). Code that must not run in a test can check `workspace:GetAttribute("TypeTorchTest")`:
+  [what to guard](../getting-started/migrate.md#the-cloud-test-runs-your-game-code).
+- **The classic test runs as channel `dev`** (CLI 0.7.3+): the stub kernel reports `TypeTorch.channel = "dev"` (a
+  reserved server) whatever the branch, so stores you split by channel point at dev data. Place scripts don't run in
+  it. The payload's own `Channel` is still checked (prod branches take only prod builds).
 - **Analytics sends nothing from it** (framework after 0.3.2): the `AnalyticsEngine` collects as usual but never
   uploads, so a prod deploy adds no fake server session.
-- Needs the Luau Execution scopes on the assets key ([fresh setup step 6](../getting-started/fresh-setup.md#6-the-open-cloud-api-key-owner)).
+- The classic test needs the Luau Execution scopes on the assets key
+  ([fresh setup step 6](../getting-started/fresh-setup.md#6-the-open-cloud-api-key-owner)).
+
+### Bisect: find the first bad build
+
+`typetorch bisect --good <ref> --bad <ref>` (CLI 0.22, merged, not on npm yet) finds the first bad build of a branch
+without rebuilding anything. Every upload is a private asset that loads by id, so the candidates are the branch's
+uploads and deployments between the two refs (refs as in `typetorch test`: `#seq`, asset id, artifact id or commit).
+
+- Each round tests up to 5 builds at once, each in its own Luau Execution task (the classic test's harness), spread
+  evenly over what's left. 40 builds take about 3 rounds of about a minute each.
+- Without `--repro`, any error decides. `--repro <file.luau>` runs your Luau after the boot instead: returning `false`
+  or a string, throwing, or running past `--seconds <n>` means bad.
+- Builds that can't load or that the repro can't run on are skipped; a round that is all skips stops the bisect.
+- The answer: the first bad build, the last good one, and the `git log` between their commits.
+- `--branch <b>`, `--parallel <n>`, `--dry-run` (list the candidates only), `--json` (for agents).
+- It uses Luau Execution tasks, not Team Test servers: Game Server API tasks run sandboxed and can't `require` a
+  loaded build.
 
 ### The health window and the last known good build
 
@@ -461,7 +507,7 @@ A new, empty place takes `kernel deploy --replace-place --yes` instead
 |---|---|
 | build | about 3.5 s |
 | upload + moderation | 1.5 to 10 s |
-| cloud test (prod) | about 11 s |
+| cloud test (prod) | about 11 s classic, about 22 s swap rehearsal |
 | message to live servers | 0.8 to 1.8 s |
 | load + swap on the server | about 0.25 s |
 | **command to players on the new build** | **about 7 to 9 s** (plus the cloud test on prod) |

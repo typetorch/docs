@@ -170,6 +170,30 @@ template.changed(rebuild, this.trove);
 rebuild();
 ```
 
+### Roll back hot assets
+
+Servers never load a hot asset's latest version: they load the version the lockfile pins. So rolling assets back is a
+lockfile change, and `typetorch rollback` of a deploy already brings back the older assets with the older build. To
+roll back assets without rolling back the code, use `typetorch assets rollback` (CLI 0.22, merged, not on npm yet):
+
+```sh
+bun run typetorch assets rollback Sword --ref HEAD~3      # Sword's entry from the lockfile at that commit
+bun run typetorch assets rollback --all --ref v1.4        # that commit's whole lockfile
+bun run typetorch assets rollback Sword --to 4            # version 4 of Sword's asset
+bun run typetorch assets rollback Sword --to 4 --dry-run  # show the plan, send nothing
+```
+
+- Nothing is uploaded. `--ref` and `--to` look in the lockfile first (`--to` also searches the last 200 committed
+  lockfiles).
+- Only when no lockfile ever recorded that version does the CLI call Roblox's `versions:rollback` (Beta, `asset:write`).
+  Roblox doesn't change the old version: it creates a **new** version that copies it, which becomes the asset's latest.
+  A Luau Execution task then reads that version's id. Version 1 (the sync's placeholder) is refused.
+- A per-key rollback sets the lockfile's place version to 0, so new servers load the rolled-back keys from their pinned
+  versions instead of the place's newer copies. Running servers swap only the rolled-back keys.
+- The place still holds the newer copies, so the next `assets sync` would upload them again: revert them in the place
+  (and publish) before you sync. Then commit the lockfile and deploy.
+- Logged to `assets.jsonl` as `rolledback`.
+
 ## Migrating existing templates
 
 Code that clones templates from the place today:

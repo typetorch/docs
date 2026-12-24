@@ -556,7 +556,9 @@ list.
 Execution task: `onInit` and `onStart` of every module, with the real DataStores, MemoryStores, MessagingService and
 HTTP, no players, no place scripts. `TypeTorch.channel` is `dev` there (CLI 0.7.3+), so stores split by channel
 point at dev data; unsplit stores don't. The `AnalyticsEngine` sends nothing from the test (framework after 0.3.2).
-`workspace:GetAttribute("TypeTorchTest")` is true there. Guard with it, and list each guard in `MIGRATION_NOTES.md`:
+`workspace:GetAttribute("TypeTorchTest")` is true there. With CLI 0.22 and kernel 0.5.11 (merged, not on npm yet) the
+test is a swap rehearsal when it can run: the live build on a real Team Test server (place scripts run) hot-swaps to
+the new one, and `TypeTorchTest` is true before the swap. Guard with it, and list each guard in `MIGRATION_NOTES.md`:
 
 - global resets and one-time jobs (season rollovers, leaderboard wipes, shared-key migrations);
 - raw MessagingService publishes (cross-server announcements, "server started" pings; `TypeTorch.messaging.publish`
@@ -641,7 +643,9 @@ Don't do these; list them in Step 7:
 - create the group, the experience, an API key; change Creator Hub or Game Settings;
 - write a key or token anywhere; run `typetorch keys ...`, `doctor`, `deploy`, `upload`, `approve`, `promote`,
   `rollback`, `pin`, `settings ...`, `access push`, `assets sync|status`, `kernel deploy`, `kernel restore`,
-  `deployments`, `branch ls`, `test --cloud`, `servers`, `report`, `alerts`, `backend setup`, `update`;
+  `deployments`, `branch ls`, `test --cloud`, `bisect`, `assets rollback`, `init --new-experience`, `servers`, `report`,
+  `alerts`, `backend setup`, `update`; `preview` and the `preview_*` MCP tools only on a test or dev place where the user
+  turned preview on (`"preview": { "enabled": true }`);
 - publish a place (you may build the place file, e.g. for [Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys);
   the user publishes it); edit the place in Studio (kernel install, data library, `TypeTorchAsset` marks);
 - start `remote-claude`, the analytics server or a tunnel (including `typetorch serve --remote` or `--claude`); press

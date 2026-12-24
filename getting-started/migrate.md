@@ -934,6 +934,11 @@ service that uses tags.
 >
 > `TypeTorch.channel` is `dev` in the test (CLI 0.7.3+; older CLIs report the branch's channel), so stores you
 > split by channel point at dev data. Everything else is your live game's.
+>
+> With CLI 0.22 and kernel 0.5.11 (merged, not on npm yet) the cloud test is a **swap rehearsal** when it can run: the
+> place's real kernel boots your live build on a Team Test server and hot-swaps it to the new one. That is a real
+> server, so place scripts do run there. `TypeTorchTest` is true there before the swap, so the same guard covers the
+> new build.
 
 The test sets an attribute your code can check:
 
