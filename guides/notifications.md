@@ -221,10 +221,10 @@ sends (the 7-day mute, [S1](#open-questions-spikes)) and asks again an hour late
 check off.
 
 **Scheduled sends** (`"schedule": true`). A send planned more than 2 minutes ahead goes to Roblox at once with
-`scheduleTime` = its planned time (the player's usual play hour, from the analytics when the backend has no hour yet).
+`scheduleTime` = its planned time (the player's usual play hour; for a release, the analytics' session starts when the backend has seen fewer than 3).
 Roblox holds it (status `scheduled`) and delivers it then; the backend counts it as sent once that time passes.
 Roblox allows **3 pending notifications per player per experience**: past that, the send waits in the backend and goes at
-its time, as before. If Roblox refuses scheduling, the backend stops handing off for 6 hours (status shows it) and sends
+its time, as before. If Roblox refuses scheduling itself (not one player's cap), the backend stops handing off for 6 hours (status shows it) and sends
 at the time instead. Dry run never hands off. `GET /v1/notify/scheduled?uid=` lists a player's held sends, ours next to
 what Roblox lists.
 
@@ -233,7 +233,8 @@ what Roblox lists.
 the release (`rel:<seq>`), with a window opening `delayMinutes` later. If that build is **rolled back**
 (auto-rollback, or `typetorch rollback`) within 14 days, the backend drops the waiting intents, cancels the planned
 sends, and cancels each send Roblox still holds (`POST /cloud/v2/notifications/{id}:cancel`, retried 5 times; one it
-can't cancel is logged, shown as "not cancelled" and still delivered). So nobody is invited back to a broken build. `typetorch notify status` lists the last
+can't cancel, or whose time passed first, is logged, shown as "not cancelled" and still delivered; cancels go on while
+sending is paused). So nobody is invited back to a broken build. `typetorch notify status` lists the last
 releases with what each rollback cancelled; so does the Health tab.
 
 ```jsonc
