@@ -248,6 +248,7 @@ back. A change applies to the next request; nothing restarts.
 | Retention | analytics history, raw archives, error logs, the audit log, the deploy history; error kinds and rows per day; error drop rules (the Errors page edits them) |
 | API keys | requests a minute per [named key](api-keys.md), the events support keys may read |
 | Notifications | pause, dry run, the send rate, the daily cap clock, when presence goes stale, per-kind switches ([Notifications](notifications.md)) |
+| Hotfix drafts | `hotfixDrafts` (off by default; `TYPETORCH_HOTFIX_DRAFTS`): a prod alert records a draft with its evidence ([Hotfix drafts](fleet-and-alerts.md#hotfix-drafts)) |
 
 - **Lockout guards:** an allow list that wouldn't include your own address is refused (409); turning off API key
   login is refused (409) unless Sign in with Roblox is set up and you are signed in with Roblox right now. Locked out anyway: set

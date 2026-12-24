@@ -183,6 +183,7 @@ export const DEPLOY: DefaultTheme.SidebarItem = {
 		{ text: "Branches and channels", link: "/guides/branches-and-channels" },
 		{ text: "Prod signing", link: "/guides/prod-signing" },
 		{ text: "Settings", link: "/guides/settings" },
+		{ text: "Products, passes and badges", link: "/guides/infra" },
 	],
 };
 

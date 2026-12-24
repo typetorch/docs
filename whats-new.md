@@ -28,7 +28,12 @@ The backend has no npm releases: a backend running from `main` (or a Docker imag
 
 ### 2026-12-24 {#unreleased-2026-12-24}
 
+- **Framework:** Twin hooks: TypeTorch.twin.register for typetorch twin; playerState survives a twin ([#34](https://github.com/typetorch/framework/pull/34))
+- **Kernel:** Twin: signed capture and restore of a server's state for typetorch twin ([#27](https://github.com/typetorch/kernel/pull/27))
 - **Kernel:** Swap rehearsal box with signed tickets (kernel 0.5.11) ([#24](https://github.com/typetorch/kernel/pull/24))
+- **CLI:** typetorch hotfix draft: your Claude Code drafts the fix for a prod alert, a person approves the proposal ([#72](https://github.com/typetorch/cli/pull/72))
+- **CLI:** typetorch twin: replay a live server's state in a Team Test server ([#71](https://github.com/typetorch/cli/pull/71))
+- **CLI:** infra: Terraform for Roblox (typetorch infra plan / apply for products, passes, badges, translations, notification texts) ([#68](https://github.com/typetorch/cli/pull/68))
 - **CLI:** init: create the experience from the terminal (no Studio needed): `new` / --new-experience ([#66](https://github.com/typetorch/cli/pull/66))
 - **CLI:** `typetorch preview` — a live server you (or an agent) can run Luau on ([#67](https://github.com/typetorch/cli/pull/67))
 - **CLI:** Swap rehearsal as the default cloud test, --classic-test (CLI 0.22) ([#59](https://github.com/typetorch/cli/pull/59))
@@ -37,6 +42,7 @@ The backend has no npm releases: a backend running from `main` (or a Docker imag
 - **CLI:** Game Server API client: Team Test servers for the swap rehearsal and preview ([#62](https://github.com/typetorch/cli/pull/62))
 - **CLI:** notify: schedule/release kinds, opt-in check and releases in status, doctor's opt-in scope ([#61](https://github.com/typetorch/cli/pull/61))
 - **CLI:** Say how many servers Roblox saw the build crash ([#60](https://github.com/typetorch/cli/pull/60))
+- **Backend:** Hotfix drafts: a prod error spike or crash becomes a draft with its evidence (opt-in) ([#103](https://github.com/typetorch/backend/pull/103))
 - **Backend:** Notifications: cancel a release's sends when its build is rolled back, ask Roblox who opted in, send at each player's hour ([#102](https://github.com/typetorch/backend/pull/102))
 - **Backend:** Roblox crash dumps: which build crashed which servers, with an alert ([#101](https://github.com/typetorch/backend/pull/101))
 

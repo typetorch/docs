@@ -199,6 +199,49 @@ of it. The backend can read those dumps and tie each one to the build that crash
 - Dumps are kept 90 days. Routes and matching details:
   [backend reference](/reference/backend#roblox-crash-dumps).
 
+### Hotfix drafts
+
+With the backend's runtime setting `hotfixDrafts` on (**off** by default: `TYPETORCH_HOTFIX_DRAFTS=on`, or the explorer's
+Settings page), a `backend_error_spike`, `backend_error_new` or `crash_dumps` alert of a **prod** build also records a
+**hotfix draft** with its evidence: the top errors in the hour before the alert with their sample stacks, builds and
+JobIds, the build's crash dumps and the branch's last deploys. Error text is cleaned (secret-looking runs, control and
+bidi characters) and the bundle stays under 48 KB. The backend does nothing else with a draft: it never starts an agent
+and never touches Roblox.
+
+Drafting runs on a developer's machine, when they start it (CLI merged, not on npm yet; it needs the backend's admin
+API key):
+
+```sh
+bun run typetorch hotfix list              # the drafts, with their git branch and proposal
+bun run typetorch hotfix show 3            # one draft's evidence
+bun run typetorch hotfix draft --latest    # or: hotfix draft <alert id> / --draft <id>
+bun run typetorch hotfix dismiss 3         # close a draft without a fix
+```
+
+`hotfix draft` has **two y/N steps a person answers**:
+
+1. It shows the plan and asks. Then it creates the git branch `hotfix/<alert id>-<build>` at the bad build's commit,
+   writes the evidence to `.typetorch/hotfix/<id>/evidence.md` (error text fenced as data) and starts **your own Claude
+   Code** (`claude` on PATH; TypeTorch never installs it) on `claude-opus-5-5` (`--model` to change) in its asking
+   permission mode: it asks before file edits and shell commands, deploy / approve / keys / kernel / upload / rollback
+   and `git push` are denied, `.env` and key files are off limits, and the session runs without the TypeTorch secrets
+   and with `TYPETORCH_AGENT` set, under which the CLI refuses every command that publishes or changes the game. It
+   writes the fix and a test and commits.
+2. When you exit Claude Code, the CLI (not the agent) lists every changed file, pointing out build, config and tooling
+   paths, and asks again. Then it runs `typetorch deploy --propose --test` to a `hotfix-<...>` dev branch (or `--to prod`
+   for a prod proposal) and reports the git branch and proposal back to the draft.
+
+**`hotfix draft` never approves, signs or publishes.** A person runs `typetorch approve <id>` at a terminal, as for any
+proposal; `approve` shows "drafted by a coding agent from hotfix draft N". `--bisect` and `--twin` add a
+[bisect](deploy-and-rollback.md) and a [twin](studio-testing.md#a-copy-of-a-live-server-twin) of the server that logged
+the top error to the evidence; `--no-agent` stops after the branch and the evidence (write the fix yourself, then
+`--resume`); `--dry-run` shows the plan only. The agent run needs a terminal. `--yes` skips the first question (and
+the second with `--no-agent` / `--resume`); after Claude Code ran, a person always answers the second.
+
+For now drafts live in the CLI only: the explorer and the mobile app don't show them, and a proposal can't be approved
+from a phone. Routes: [backend reference](/reference/backend#hotfix-drafts); every flag: the
+[CLI reference](/reference/cli#hotfix-drafts-an-agent-drafts-a-person-approves-plans42).
+
 ## Deploy history
 
 The backend keeps every release as a row: the CLI posts each deploy, rollback, promote and re-sign
