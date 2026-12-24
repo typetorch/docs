@@ -72,7 +72,8 @@ close; new servers start on the new one. Your build keeps running on both.
   `--base <n>` takes version `n`.
 - **Undo:** `typetorch kernel restore --version <the version before>` publishes that version again.
 - **Moving players to the new kernel:** they reach it as old servers empty and close. To move one server's players
-  now, use Migrate (below).
+  now, use Migrate (below). To move every public server's players at once, with their session state and without a
+  kick, send a [soft shutdown](deploy-and-rollback.md#soft-shutdown) (kernel 0.5.14+, only when you approve it).
 
 ## What Migrate does to players
 
