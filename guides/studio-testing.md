@@ -149,7 +149,7 @@ and you (or an agent) run Luau on it:
 bun run typetorch preview prod                              # start it, print its JobId and its log
 bun run typetorch preview feature/shop                      # another branch (kernel 0.5.15)
 bun run typetorch preview exec 'print(#workspace:GetChildren())'
-bun run typetorch preview exec -f check.luau                # a file
+bun run typetorch preview exec --file check.luau            # a file
 bun run typetorch preview exec                              # a REPL
 bun run typetorch preview logs                              # the server's last 500 log lines
 bun run typetorch preview stop --all
