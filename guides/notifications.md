@@ -19,8 +19,8 @@ game's live player count. See [Mobile app notifications](mobile-notifications.md
 Roblox rules that shape all of this: only players who **opted in** (13 and over) get them; at most 1 per user per day
 per experience (refused at send time), plus an aggregate daily cap across experiences; TypeTorch's own `dailyCap` keeps
 you under it; delivery isn't guaranteed (Roblox scales reach with how often players engage with
-them); the message text is a **notification string** you create by hand in the Creator Dashboard, with
-`{placeholders}`. There is no API to create those strings: see [Templates](#templates).
+them); the message text is a **notification string** with `{placeholders}`, made in the Creator Dashboard or (CLI,
+merged, not on npm yet) by `typetorch infra apply`: see [Templates](#templates).
 
 Adding them to a game for the first time? The [Playbook](#playbook-adding-notifications-to-a-game) walks through choosing
 kinds that pass Roblox's rules, testing the strings against Roblox's text filter, the game code pattern, preferences and the
@@ -35,8 +35,9 @@ end-to-end check.
    `typetorch doctor` checks both scopes on the same-named key in your game repo's `.env` (an empty request that can't
    send anything, and a read of one opt-in).
 2. **The kinds** in `typetorch.json` (below), each with its `text`.
-3. **The notification strings**: `typetorch notify templates`, make each one in the Creator Dashboard, then
-   `typetorch notify templates set <kind> <message_id>` ([Templates](#templates)). Then `typetorch notify push`.
+3. **The notification strings**: `typetorch notify templates`, make each one in the Creator Dashboard (or with
+   `typetorch infra apply`), then `typetorch notify templates set <kind> <message_id>` ([Templates](#templates)). Then
+   `typetorch notify push`.
 4. **The signing key**: `typetorch notify key rotate` (once; again whenever you want a new key).
 5. **The game code**: `want` / `drop` (and `setOff` if players can switch kinds off) on the server, `promptOptIn` on the client, `onOpen` for taps.
 6. **Turn off dry run** when the rows look right: the backend's Settings page, `notify.dryRun` (on by default).
@@ -279,8 +280,14 @@ backend's Settings page. Turn it back on any time; `notify pause` stops planning
 
 ## Templates
 
-Roblox has no API that creates notification strings (the Creator Dashboard's own endpoint needs a browser login), so
-each kind's string is made by hand once. `typetorch.json` holds its `text`; the CLI does the rest of the bookkeeping:
+Each kind's string is made once. Two ways:
+
+- **From the terminal** (CLI merged, not on npm yet): declare it in `typetorch.json` "infra" (`"notifications": {
+  "streak": { "content": "Your {streak-days} day streak ends soon" } }`) and run `typetorch infra apply`. Roblox's API
+  for notification strings is Experimental and its spec says first-party only, but it works with an Open Cloud API key
+  that has `universe.notification-string:write` (proven 2026-12-24 on a test universe). The message id lands in
+  `typetorch.infra.lock.json`; continue at step 3 below with it. See [Products, passes and badges](infra.md).
+- **By hand in the Creator Dashboard**; `typetorch.json` holds its `text` and the CLI does the rest of the bookkeeping:
 
 1. `bun run typetorch notify templates` prints every kind: its text on its own lines (copy it as it is, placeholders
    included), its placeholders, and whether it has a `template` id yet. It also prints the link to the experience in the

@@ -645,7 +645,8 @@ Don't do these; list them in Step 7:
 - create the group, the experience, an API key; change Creator Hub or Game Settings;
 - write a key or token anywhere; run `typetorch keys ...`, `doctor`, `deploy`, `upload`, `approve`, `promote`,
   `rollback`, `pin`, `settings ...`, `access push`, `assets sync|status`, `kernel deploy`, `kernel restore`,
-  `deployments`, `branch ls`, `test --cloud`, `bisect`, `twin` (it copies player data), `assets rollback`, `init --new-experience`, `servers`, `report`,
+  `deployments`, `branch ls`, `test --cloud`, `bisect`, `twin` (it copies player data), `assets rollback`, `init --new-experience`,
+  `infra plan|apply` (you may edit typetorch.json "infra"), `hotfix ...` (it starts a coding agent; a person runs it), `servers`, `report`,
   `alerts`, `backend setup`, `update`; `preview` and the `preview_*` MCP tools only on a test or dev place where the user
   turned preview on (`"preview": { "enabled": true }`);
 - publish a place (you may build the place file, e.g. for [Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys);
