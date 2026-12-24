@@ -88,7 +88,7 @@ Key facts for agents:
 
 ## Tooling
 
-- [Testing in Studio](https://www.typetorch.dev/guides/studio-testing): studio.project.json, the Studio plugin (TypeTorchSync.rbxm from its GitHub release), typetorch serve, live reload in a playtest (kernel 0.5.4+), the hot assets panel, agents and Studio, a preview server without Studio (typetorch preview, preview exec REPL, MCP preview_* tools), a Studio on another machine (serve --remote), Claude in Studio (serve --claude), a session you must not publish
+- [Testing in Studio](https://www.typetorch.dev/guides/studio-testing): studio.project.json, the Studio plugin (TypeTorchSync.rbxm from its GitHub release), typetorch serve, live reload in a playtest (kernel 0.5.4+), the hot assets panel, agents and Studio, a preview server without Studio (typetorch preview, preview exec REPL, MCP preview_* tools), a copy of a live server's state (typetorch twin, TypeTorch.twin hooks), a Studio on another machine (serve --remote), Claude in Studio (serve --claude), a session you must not publish
 - [remote-claude](https://www.typetorch.dev/guides/remote-claude): Claude Code prompted from a dev server (--users defaults to typetorch.json owners), Live and Code modes, attach context, Toolbox, from Studio (serve --claude, dev-server 0.4.0: Apply, Deploy to dev, Discard), security
 
 ## Optional
