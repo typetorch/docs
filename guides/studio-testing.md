@@ -170,6 +170,47 @@ bun run typetorch preview stop --all
 
 Details: [CLI reference](/reference/cli#preview-a-live-server-to-run-luau-on).
 
+## A copy of a live server: twin
+
+`typetorch twin <jobId>` (kernel 0.5.13, framework 0.7.9 and the CLI after 0.22; merged, not on npm yet) copies one live
+server's state into a fresh **Team Test** server running the same build, so a bug seen there can be reproduced on
+demand. `typetorch servers` lists the JobIds.
+
+```sh
+bun run typetorch twin 5f0c1a2b-... --keep 15                  # capture, restore, keep it 15 idle minutes
+bun run typetorch preview exec --server <twin jobId> 'return workspace.Mobs:GetChildren()'
+bun run typetorch twin 5f0c1a2b-... --run repro.luau           # run one file on the twin, then stop it
+bun run typetorch twin 5f0c1a2b-... --capture-only --save bug.ttw
+bun run typetorch twin --from-file bug.ttw --keep 10           # restore it later
+```
+
+- **What is copied:** the kernel's persist store (without the kernel's own keys) and whatever the game registered
+  with `TypeTorch.twin.register(name, { snapshot, restore })`. Plain data only: Vector3, CFrame and other value types
+  survive, Instances and functions are dropped and listed. At most 4 MiB per part, 24 MiB in all. Players and the
+  DataModel itself are not copied: register a hook for the entities that matter.
+
+  ```ts
+  TypeTorch.twin.register("Rounds", {
+  	snapshot: () => ({ round: this.round, mobs: this.mobs.map((m) => ({ kind: m.kind, cf: m.root.CFrame })) }),
+  	restore: (saved) => this.rebuild(saved),
+  });
+  ```
+
+- **Signed:** the capture and the restore each need a ticket signed with the place's prod keys (the files of a prod
+  deploy), bound to one server, used once, valid for 14 minutes. Nobody without the keys can make a server hand over
+  its state.
+- **The twin runs the snapshot's build** (the kernel swaps to it through its usual swap path, on the snapshot's place
+  version), then calls each hook's `restore`. The CLI prints what each hook said. `--keep` makes it a preview, so
+  `preview exec --server` reaches it (with `"preview": { "enabled": true }`); it is stopped after that many minutes
+  without an exec, on Ctrl-C, or by `preview stop`. The server is always stopped when the command ends.
+- **Player data:** a snapshot holds whatever the hooks return. Snapshot what a repro needs, never tokens: the kernel
+  replaces the secrets it knows with `"<redacted>"`, not the game's own. TypeTorch keeps no copy at rest; the CLI holds
+  it in memory and writes a file only with `--save` (mode 0600; delete it when the bug is found). Roblox keeps the task results
+  that carried it for 24 hours. A twin shares the place's DataStores: game code must check
+  `TypeTorch.twin.isTwin()` and never save there ([Player data](player-data.md#rules-that-apply-to-any-library)).
+
+Details: the CLI and framework READMEs ("Twin").
+
 ## A Studio on another machine
 
 `bun run typetorch serve --remote` lets someone else's Studio sync from your machine. With CLI 0.20+, every project's
