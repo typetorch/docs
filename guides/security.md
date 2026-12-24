@@ -189,5 +189,5 @@ still uploaded with your key: keep keys where agents can't read them (outside th
 own Claude Code with `TYPETORCH_AGENT` set and the TypeTorch secrets removed from its environment. Under that variable
 the CLI refuses deploy, approve, reject, upload, promote, rollback, keys, kernel, access, settings, twin, bisect,
 hotfix, preview and the other commands that publish or change the game, and never counts the session as a person at a
-terminal. That is defence in depth: a person still answers Claude Code's prompts, both of the CLI's y/N steps, and
+terminal. That is defence in depth: a person still answers Claude Code's prompts, the CLI's y/N after the agent ran, and
 `typetorch approve`.
