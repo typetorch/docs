@@ -25,23 +25,28 @@ a new **kernel** also needs `typetorch kernel deploy` and a place publish, since
 
 On each repo's `main` branch, but in no npm release yet: `bun update` doesn't bring these until the next release.
 The backend has no npm releases: a backend running from `main` (or a Docker image built from it) has them.
+A version after a package's name is the version on `main` that carries the change; it isn't on npm until it's released.
 
 ### 2026-12-24 {#unreleased-2026-12-24}
 
-- **Framework:** Twin hooks: TypeTorch.twin.register for typetorch twin; playerState survives a twin ([#34](https://github.com/typetorch/framework/pull/34))
-- **Kernel:** Twin: signed capture and restore of a server's state for typetorch twin ([#27](https://github.com/typetorch/kernel/pull/27))
-- **Kernel:** Swap rehearsal box with signed tickets (kernel 0.5.11) ([#24](https://github.com/typetorch/kernel/pull/24))
-- **CLI:** typetorch hotfix draft: your Claude Code drafts the fix for a prod alert, a person approves the proposal ([#72](https://github.com/typetorch/cli/pull/72))
-- **CLI:** typetorch twin: replay a live server's state in a Team Test server ([#71](https://github.com/typetorch/cli/pull/71))
-- **CLI:** infra: Terraform for Roblox (typetorch infra plan / apply for products, passes, badges, translations, notification texts) ([#68](https://github.com/typetorch/cli/pull/68))
-- **CLI:** init: create the experience from the terminal (no Studio needed): `new` / --new-experience ([#66](https://github.com/typetorch/cli/pull/66))
-- **CLI:** `typetorch preview` — a live server you (or an agent) can run Luau on ([#67](https://github.com/typetorch/cli/pull/67))
-- **CLI:** Swap rehearsal as the default cloud test, --classic-test (CLI 0.22) ([#59](https://github.com/typetorch/cli/pull/59))
-- **CLI:** `typetorch bisect` — find the first bad build, 5 uploaded builds tested at once ([#65](https://github.com/typetorch/cli/pull/65))
-- **CLI:** `typetorch assets rollback` — pin hot assets back without a re-upload ([#63](https://github.com/typetorch/cli/pull/63))
-- **CLI:** Game Server API client: Team Test servers for the swap rehearsal and preview ([#62](https://github.com/typetorch/cli/pull/62))
-- **CLI:** notify: schedule/release kinds, opt-in check and releases in status, doctor's opt-in scope ([#61](https://github.com/typetorch/cli/pull/61))
-- **CLI:** Say how many servers Roblox saw the build crash ([#60](https://github.com/typetorch/cli/pull/60))
+- **Framework 0.7.9:** Twin hooks: TypeTorch.twin.register for typetorch twin; playerState survives a twin ([#34](https://github.com/typetorch/framework/pull/34))
+- **Kernel 0.5.15:** Branch tickets for previews: a signed `b` on rehearsal tickets ([#26](https://github.com/typetorch/kernel/pull/26))
+- **Kernel 0.5.14:** Soft shutdown: with the owner's OK, move old servers' players into new public servers, state kept ([#25](https://github.com/typetorch/kernel/pull/25))
+- **Kernel 0.5.13:** Twin: signed capture and restore of a server's state for typetorch twin ([#27](https://github.com/typetorch/kernel/pull/27))
+- **Kernel 0.5.11:** Swap rehearsal box with signed tickets (kernel 0.5.11) ([#24](https://github.com/typetorch/kernel/pull/24))
+- **CLI 0.22.0:** preview: swap other branches in with a signed rehearsal ticket ([#69](https://github.com/typetorch/cli/pull/69))
+- **CLI 0.22.0:** kernel soft-shutdown: ask before moving old servers' players into new public servers ([#64](https://github.com/typetorch/cli/pull/64))
+- **CLI 0.22.0:** typetorch hotfix draft: your Claude Code drafts the fix for a prod alert, a person approves the proposal ([#72](https://github.com/typetorch/cli/pull/72))
+- **CLI 0.22.0:** typetorch twin: replay a live server's state in a Team Test server ([#71](https://github.com/typetorch/cli/pull/71))
+- **CLI 0.22.0:** infra: Terraform for Roblox (typetorch infra plan / apply for products, passes, badges, translations, notification texts) ([#68](https://github.com/typetorch/cli/pull/68))
+- **CLI 0.22.0:** init: create the experience from the terminal (no Studio needed): `new` / --new-experience ([#66](https://github.com/typetorch/cli/pull/66))
+- **CLI 0.22.0:** `typetorch preview` — a live server you (or an agent) can run Luau on ([#67](https://github.com/typetorch/cli/pull/67))
+- **CLI 0.22.0:** Swap rehearsal as the default cloud test, --classic-test (CLI 0.22) ([#59](https://github.com/typetorch/cli/pull/59))
+- **CLI 0.22.0:** `typetorch bisect` — find the first bad build, 5 uploaded builds tested at once ([#65](https://github.com/typetorch/cli/pull/65))
+- **CLI 0.22.0:** `typetorch assets rollback` — pin hot assets back without a re-upload ([#63](https://github.com/typetorch/cli/pull/63))
+- **CLI 0.22.0:** Game Server API client: Team Test servers for the swap rehearsal and preview ([#62](https://github.com/typetorch/cli/pull/62))
+- **CLI 0.22.0:** notify: schedule/release kinds, opt-in check and releases in status, doctor's opt-in scope ([#61](https://github.com/typetorch/cli/pull/61))
+- **CLI 0.22.0:** Say how many servers Roblox saw the build crash ([#60](https://github.com/typetorch/cli/pull/60))
 - **Backend:** Hotfix drafts: a prod error spike or crash becomes a draft with its evidence (opt-in) ([#103](https://github.com/typetorch/backend/pull/103))
 - **Backend:** Notifications: cancel a release's sends when its build is rolled back, ask Roblox who opted in, send at each player's hour ([#102](https://github.com/typetorch/backend/pull/102))
 - **Backend:** Roblox crash dumps: which build crashed which servers, with an alert ([#101](https://github.com/typetorch/backend/pull/101))

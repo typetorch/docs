@@ -147,22 +147,35 @@ interface Pending {
 	title: string;
 	text: string;
 }
-function pendingOf(repo: string, title: string, range: string[], after = ""): Pending[] {
+// The package.json version at a commit, so an unreleased entry says which version it ships in (e.g. "Kernel 0.5.14").
+function versionAt(repo: string, sha: string): string | undefined {
+	try {
+		return JSON.parse(git(repo, ["show", `${sha}:package.json`])).version;
+	} catch {
+		return undefined;
+	}
+}
+function pendingOf(repo: string, title: string, range: string[], after = "", released?: string): Pending[] {
 	const out: Pending[] = [];
-	for (const line of git(repo, ["log", "--no-merges", "--format=%cs%x09%s", ...range]).split("\n")) {
+	// Newest first: a commit merged before the version bump ships in the nearest newer bumped version.
+	let upcoming: string | undefined;
+	for (const line of git(repo, ["log", "--no-merges", "--format=%cs%x09%H%x09%s", ...range]).split("\n")) {
 		if (!line) continue;
-		const [date, subject] = line.split("\t");
+		const [date, sha, subject] = line.split("\t");
 		if (date <= after) continue;
 		const pr = subject.match(/\(#(\d+)\)\s*$/)?.[1];
 		const reworded = pr && PENDING_REWORD[`${repo}#${pr}`];
 		const text = clean(reworded ? `${reworded} (#${pr})` : subject, repo);
-		if (text) out.push({ date, title, text });
+		const own = released ? versionAt(repo, sha) : undefined;
+		if (own && own !== released) upcoming = own;
+		const named = upcoming ? `${title} ${upcoming}` : title;
+		if (text) out.push({ date, title: named, text });
 	}
 	return out;
 }
 const newestRelease = all.flatMap((p) => p.releases.map((r) => r.date)).sort().at(-1);
 const pending: Pending[] = [
-	...all.flatMap((pkg) => (pkg.releases[0] ? pendingOf(pkg.repo, pkg.title, [`v${pkg.releases[0].version}..${MAIN}`]) : [])),
+	...all.flatMap((pkg) => (pkg.releases[0] ? pendingOf(pkg.repo, pkg.title, [`v${pkg.releases[0].version}..${MAIN}`], "", pkg.releases[0].version) : [])),
 	...(newestRelease ? pendingOf("backend", "Backend", [MAIN, "-n", "200"], newestRelease) : []),
 ];
 
@@ -203,6 +216,7 @@ if (pending.length) {
 		"",
 		"On each repo's `main` branch, but in no npm release yet: `bun update` doesn't bring these until the next release.",
 		"The backend has no npm releases: a backend running from `main` (or a Docker image built from it) has them.",
+		"A version after a package's name is the version on `main` that carries the change; it isn't on npm until it's released.",
 	);
 	const dates = [...new Set(pending.map((p) => p.date))].sort().reverse();
 	for (const date of dates) {

@@ -40,7 +40,7 @@ before you start, whatever the task.
    not `--dry-run`: it reads the game's DataStore with the user's key), `promote`, `rollback`, `approve`, `reject`,
    `pin`, `deployments`, `branch ls`, `settings ...`, `access push`, `kernel deploy` (also not `--dry-run`; the one exception
    is a kernel update the user asked for, see "Updating the kernel in a game"), `kernel restore`, `keys ...`, `assets
-   sync|status`, `test --cloud`, `servers`, `report`, `alerts`, `backend setup`, `update`, `doctor` (it probes the key
+   sync|status`, `kernel soft-shutdown` (it moves players; the user's own command), `test --cloud`, `servers`, `report`, `alerts`, `backend setup`, `update`, `doctor` (it probes the key
    and publishes a test message). Don't start `remote-claude` (`typetorch dev`), the analytics server or a tunnel.
    These go in the final list.
 3. **Never push.** Local commits on a new branch are fine. Don't rewrite history, don't force anything.
@@ -645,7 +645,7 @@ Don't do these; list them in Step 7:
 - create the group, the experience, an API key; change Creator Hub or Game Settings;
 - write a key or token anywhere; run `typetorch keys ...`, `doctor`, `deploy`, `upload`, `approve`, `promote`,
   `rollback`, `pin`, `settings ...`, `access push`, `assets sync|status`, `kernel deploy`, `kernel restore`,
-  `deployments`, `branch ls`, `test --cloud`, `bisect`, `twin` (it copies player data), `assets rollback`, `init --new-experience`,
+  `kernel soft-shutdown` (and `kernel deploy --soft-shutdown`), `deployments`, `branch ls`, `test --cloud`, `bisect`, `twin` (it copies player data), `assets rollback`, `init --new-experience`,
   `infra plan|apply` (you may edit typetorch.json "infra"), `hotfix ...` (it starts a coding agent; a person runs it), `servers`, `report`,
   `alerts`, `backend setup`, `update`; `preview` and the `preview_*` MCP tools only on a test or dev place where the user
   turned preview on (`"preview": { "enabled": true }`);
@@ -787,7 +787,8 @@ kernel lives in the place, so it changes with a place publish and new servers. T
 2. **Show the user the summary and ask.** After their yes: `bun run typetorch kernel deploy --yes`. It saves and publishes
    through Luau Execution, with no download. It needs the place setting "Allow place to be updated using Save Place API" on,
    and no Team Create session. It refuses if someone published meanwhile. Undo: `bun run typetorch kernel restore --version
-   <the version before>`.
+   <the version before>`. Never add `--soft-shutdown`, and answer no (or let the user answer) when it asks "soft
+   shutdown?": moving every public server's players is the user's own choice (`kernel soft-shutdown`, kernel 0.5.14+).
 3. **If the place doesn't allow saving through the API** (a Studio-made place with that setting off), the user downloads a copy
    in Studio (File > Download a Copy, a binary `.rbxl`) and tells you the file and the place version it came from. Run
    `bun run typetorch kernel deploy --dry-run --place-file <file> --base <version>`, and after the user's yes the same command

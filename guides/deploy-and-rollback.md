@@ -489,7 +489,8 @@ publish, and only new servers run it. Kernel updates are manual (an agent can do
    experience > Places > the place > Permissions; off by default for places made in Studio) and no active Team Create session.
    It refuses if someone published meanwhile. Undo: `bun run typetorch kernel restore --version <the version before>`.
 3. Move players to new servers. The dev menu shows "Kernel update" on old servers, with a **Migrate** button that moves
-   everyone on that server to a fresh one.
+   everyone on that server to a fresh one. Or move every public server at once with a
+   [soft shutdown](#soft-shutdown) (kernel 0.5.14).
 
 If the place doesn't allow saving through the API (a Studio-made place with the setting off), use a copy instead. In Studio,
 **File > Download a Copy** of the live place (a binary `.rbxl`), and note its place version. Then
@@ -501,6 +502,66 @@ y/N prompt) publishes it, and refuses if someone published meanwhile. Keep the d
 
 A new, empty place takes `kernel deploy --replace-place --yes` instead
 ([fresh setup step 8](../getting-started/fresh-setup.md#8-publish-the-kernel-place-owner)).
+
+### Soft shutdown
+
+A soft shutdown (kernel 0.5.14 and CLI 0.22; merged, not on npm yet) moves the players of every old **public** server
+into fresh public servers on the new place version, with their session state, after a kernel update:
+
+1. Each old public server shows a short chat notice, then saves each player's session through the game's
+   `onSoftShutdown` handlers (below).
+2. Players go to one new reserved server for a few seconds while the old servers empty, then on into fresh **public**
+   servers, so friends can join them again. Their state is restored when they arrive.
+3. Anyone who can't be saved or moved stays where they are and plays on. **Nobody is kicked.** Private (VIP) and
+   reserved servers keep their players.
+
+**Only when you say so.** It never runs by default:
+
+```sh
+bun run typetorch kernel deploy --yes                 # asks "soft shutdown?" y/N after the publish (default no)
+bun run typetorch kernel deploy --yes --soft-shutdown # sends it without asking
+bun run typetorch kernel soft-shutdown --dry-run      # later: show what would be sent
+bun run typetorch kernel soft-shutdown                # later: y/N, then send
+```
+
+`--yes` doesn't answer the soft shutdown question, and without a terminal and without `--soft-shutdown` nothing is
+sent. The order is signed with the place's prod keys by an owner and expires after 120 s. Before sending, the CLI
+says how many servers will move, can't, or are skipped; progress shows in `typetorch servers` (old servers disappear
+as they empty) and `typetorch alerts` (`soft_shutdown_partial` when some players stayed). Sends are logged to
+`soft-shutdowns.jsonl`.
+
+**Old servers must run kernel 0.5.14+ to obey.** A server on an older kernel ignores the order and runs until it
+closes; so the first kernel deploy that brings 0.5.14 can't soft-shut-down the servers still on the kernel before it.
+
+**Carry state across.** Register handlers on the raw kernel API (`this.ctx.kernel` in a module). There is no framework
+wrapper yet, and the framework's `ServerKernel` type doesn't list it, so TypeScript needs a cast:
+
+```ts
+(this.ctx.kernel as unknown as {
+  onSoftShutdown(handlers: {
+    save: (player: Player) => unknown;
+    restore: (player: Player, value: unknown) => void;
+    notice?: (seconds: number) => void;
+  }): void;
+}).onSoftShutdown({
+  save: (player) => this.rounds.sessionOf(player), // plain data: position, round state, party
+  restore: (player, value) => this.rounds.resume(player, value),
+});
+```
+
+Without handlers, players move without state. `save` gets 5 s per player; the value is serialized, kept in the
+DataStore `TypeTorchSoftShutdown` and claimed once on arrival, within 3 minutes. Teleport data carries only a one-time
+code, never the state.
+
+::: warning Session state, not saves
+The restored value isn't a trusted record: a player could rejoin with the same code and get it again until it is
+claimed. Keep inventory, currency and anything durable in the game's own saves; use `save`/`restore` for position,
+round state or a party.
+:::
+
+`/tt status` (kernel 0.5.14) also shows the place version, the job, how the player arrived and the soft shutdown
+counters. Proven live on the TypeTorch test place on 2026-12-24: notice within 11 s, a new public server on the new
+version 22 s after the order, state restored, no kick. Details: the CLI and kernel READMEs ("Soft shutdown").
 
 ## Timings (measured)
 

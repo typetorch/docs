@@ -147,6 +147,7 @@ and you (or an agent) run Luau on it:
 
 ```sh
 bun run typetorch preview prod                              # start it, print its JobId and its log
+bun run typetorch preview feature/shop                      # another branch (kernel 0.5.15)
 bun run typetorch preview exec 'print(#workspace:GetChildren())'
 bun run typetorch preview exec -f check.luau                # a file
 bun run typetorch preview exec                              # a REPL
@@ -157,8 +158,15 @@ bun run typetorch preview stop --all
 - **Turn it on per place:** `"preview": { "enabled": true }` in `typetorch.json`. A Team Test server uses the place's
   real DataStores and MemoryStores and runs any Luau you send, so turn it on for a test or dev place only, never for a
   production game.
-- **Default branch only, for now** (`defaultBranch` in `typetorch.json`, usually `prod`). The kernel boots it on the
-  server, so the preview runs exactly the live head. Other branches are refused before a server starts.
+- **Any branch.** The default branch (`defaultBranch` in `typetorch.json`, usually `prod`) boots on the server as on a
+  reserved server, so the preview runs exactly the live head. **Another branch** needs kernel 0.5.15 in the place
+  (merged, not on npm yet): the CLI signs a one-time branch ticket with the place's prod keys (the key files, as for a
+  prod deploy) for this server and the branch's live head, and the kernel swaps the server to that head the real way,
+  under that branch's name, channel and rules (a prod-channel branch still takes only prod-channel builds). Nothing is
+  stored, and the server then follows that branch's deploys. Tickets are refused on public servers. A dev-branch
+  preview keeps dev rules for the rest of its life, muted and flagged `TypeTorchTest`. An older kernel refuses the
+  ticket and the server is stopped; no live build or no key files: refused before a server starts.
+- `exec` warns when the server no longer runs the previewed build (a deploy, rollback or reload swapped it).
 - `exec` prints output in order, then the returned values (`--json` for one object). Each entry is its own sandboxed
   task: locals end with the entry, and it can't `require` the game's modules. `vars.name = value` keeps a value between
   entries.
@@ -172,7 +180,7 @@ Details: [CLI reference](/reference/cli#preview-a-live-server-to-run-luau-on).
 
 ## A copy of a live server: twin
 
-`typetorch twin <jobId>` (kernel 0.5.13, framework 0.7.9 and the CLI after 0.22; merged, not on npm yet) copies one live
+`typetorch twin <jobId>` (kernel 0.5.13, framework 0.7.9 and CLI 0.22; merged, not on npm yet) copies one live
 server's state into a fresh **Team Test** server running the same build, so a bug seen there can be reproduced on
 demand. `typetorch servers` lists the JobIds.
 
