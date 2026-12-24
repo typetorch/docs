@@ -547,7 +547,7 @@ const kernel = this.ctx.kernel as unknown as {
     notice?: (seconds: number) => void;
   }): void;
 };
-if (kernel.onSoftShutdown) {
+if (kernel.onSoftShutdown !== undefined) {
   kernel.onSoftShutdown({
     save: (player) => this.rounds.sessionOf(player), // plain data: position, round state, party
     restore: (player, value) => this.rounds.resume(player, value),
