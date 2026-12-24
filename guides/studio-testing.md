@@ -135,8 +135,40 @@ game:GetService("ServerStorage"):SetAttribute("TypeTorchReconnect", os.time())
 ```
 
 `typetorch mcp` serves the same over stdio as MCP tools (`serve_status`, `serve_start`, `serve_stop`, `serve_logs`,
-`studio_logs`, `studio_reconnect`, `studio_play`, `studio_stop`). Claude Code, from the game repo:
+`studio_logs`, `studio_reconnect`, `studio_play`, `studio_stop`, and the [preview](#without-studio-a-preview-server)
+tools). Claude Code, from the game repo:
 `claude mcp add typetorch -- bunx typetorch mcp`.
+
+## Without Studio: a preview server
+
+`typetorch preview <branch>` (CLI 0.22, merged, not on npm yet) starts one **Team Test** server of the place through
+Roblox's Game Server API, with no players and no Studio, in about 10 to 20 s. The place's kernel boots the build there,
+and you (or an agent) run Luau on it:
+
+```sh
+bun run typetorch preview prod                              # start it, print its JobId and its log
+bun run typetorch preview exec 'print(#workspace:GetChildren())'
+bun run typetorch preview exec -f check.luau                # a file
+bun run typetorch preview exec                              # a REPL
+bun run typetorch preview logs                              # the server's last 500 log lines
+bun run typetorch preview stop --all
+```
+
+- **Turn it on per place:** `"preview": { "enabled": true }` in `typetorch.json`. A Team Test server uses the place's
+  real DataStores and MemoryStores and runs any Luau you send, so turn it on for a test or dev place only, never for a
+  production game.
+- **Default branch only, for now** (`defaultBranch` in `typetorch.json`, usually `prod`). The kernel boots it on the
+  server, so the preview runs exactly the live head. Other branches are refused before a server starts.
+- `exec` prints output in order, then the returned values (`--json` for one object). Each entry is its own sandboxed
+  task: locals end with the entry, and it can't `require` the game's modules. `vars.name = value` keeps a value between
+  entries.
+- The CLI keeps the server alive and stops it on Ctrl-C, on exit, or after `--keep <min>` minutes without an `exec`
+  (default 10, max 120). `--detach` returns at once; Roblox then stops the server about 3 minutes after the last task.
+- Key: `OPENCLOUD_GAMESERVERS_KEY`, else the assets key. Roblox allows at most 5 Team Test servers per place.
+- **Agents:** `typetorch mcp` has `preview_start`, `preview_exec`, `preview_logs` and `preview_stop`. It stops the
+  servers it started when it exits.
+
+Details: [CLI reference](/reference/cli#preview-a-live-server-to-run-luau-on).
 
 ## A Studio on another machine
 

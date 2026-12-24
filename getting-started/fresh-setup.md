@@ -36,6 +36,15 @@ The scope list `init` shows for the Open Cloud key leaves out `universe.place:wr
 publishes a place file and needs it. Add it to the key for an empty place (the full scope list is in
 [step 6 below](#6-the-open-cloud-api-key-owner)).
 
+- **No experience yet? No Studio needed** (CLI 0.22, merged, not on npm yet). Type `new` at the experience question,
+  or run `typetorch init --new-experience`. Open Cloud copies Roblox's Baseplate template into a new private
+  experience, names it, and fills `typetorch.json` with the new universe and place ids. The key needs
+  `universe:write` and `universe.place:write` on top of the usual scopes. The experience belongs to the key's owner
+  unless you pass `--group <id>` (a group key needs a role that may create experiences). `--template <placeId>` picks
+  another of Roblox's templates, `--experience-name <name>` skips the name question, and `--dry-run` shows what would
+  be created. The create is sent once and never retried; its ids are saved in `.typetorch/init.json` right away, so a
+  run that stops afterwards goes on with that experience instead of making a second one. Roblox's create endpoint is
+  experimental.
 - **Optional backend.** The backend step can set one up for you: on a VPS with Coolify, on a VPS without Docker (a
   systemd service with Caddy in front, your domain or a free sslip.io name), or on this PC behind a free Cloudflare
   quick tunnel. It can also point the game at a backend you already run, or skip it. `typetorch init --teardown`
@@ -214,6 +223,9 @@ A group-owned game is the usual setup: the payloads, the key asset and the hot a
 
 **Check:** you have two numbers, the universe id and the place id, and the experience shows the group as its creator.
 
+Without Studio: `typetorch init --new-experience --group <id>` creates the experience through Open Cloud
+([the quick way](#the-quick-way-typetorch-init)).
+
 ## 4. Experience settings (owner)
 
 In Studio, with the place open: **File > Game Settings > Security**.
@@ -304,15 +316,19 @@ Add these permissions and select your experience where asked:
 
 | CLI job | Commands | Scopes |
 |---|---|---|
-| assets | `deploy`, `upload`, `promote` (of an unfinished upload), `test --cloud`, `keys init` / `rotate` (the key asset), `assets sync` / `status`, `doctor` | `asset:read`, `asset:write`; Luau Execution `universe.place.luau-execution-session:read` and `:write` (the cloud test that runs before every prod deploy, hot assets, doctor's place check) |
+| assets | `deploy`, `upload`, `promote` (of an unfinished upload), `test --cloud`, `bisect`, `preview`, `keys init` / `rotate` (the key asset), `assets sync` / `status` / `rollback`, `doctor` | `asset:read`, `asset:write`; Luau Execution `universe.place.luau-execution-session:read` and `:write` (the cloud test that runs before every prod deploy, hot assets, doctor's place check) |
 | deploy | `deploy`, `rollback`, `promote`, `approve`, `pin`, `keys rotate` / `resign`, `deployments`, `report`; `settings`, `backend setup`, `access push` | `universe-messaging-service:publish`; DataStore `universe-datastores.objects:read`, plus `:create` and `:update` (the shared deploy number and the [signed settings](../guides/settings.md), below) |
 | place | `kernel deploy`, `kernel restore` | Luau Execution (`universe.place.luau-execution-session:read` and `:write`: the place is patched in a task, no download), and `asset:read` to record the place version; `universe.place:write` to publish a place file: `--replace-place` (step 8), a `--place-file` copy, `kernel restore <file>` |
 
+- **Team Test servers** (CLI 0.22, merged, not on npm yet): the [swap rehearsal](../guides/deploy-and-rollback.md#the-cloud-test)
+  and `typetorch preview` start servers through Roblox's Game Server API with the same Luau Execution scopes, and the
+  key's owner needs edit access to the experience. `OPENCLOUD_GAMESERVERS_KEY` in `.env` sets a separate key for them.
 - **The shared deploy number.** Every machine that deploys (your PC, a second PC, remote-claude) takes the next
   deploy number (`#seq`) from the game's DataStore: the kernel's records of past deploys, and a counter the CLI claims
   atomically. That's what the DataStore scopes are for. Without them a deploy uses only your PC's log (fine while you
   deploy from one machine), and the deploy warns and uses this machine's log only.
-- **Not needed:** `universe:write` and `universe:read` (ConfigService). Since kernel 0.3.8 TypeTorch keeps no
+- **Not needed:** `universe:write` and `universe:read` (ConfigService), except `universe:write` for
+  `init --new-experience`. Since kernel 0.3.8 TypeTorch keeps no
   ConfigService keys: dev access, the fleet API and the analytics settings live in one
   [signed settings record](../guides/settings.md) in the game's DataStore.
 - **Not available to API keys today:** `legacy-asset:manage`, the download of a place file. `kernel deploy` doesn't need it:

@@ -405,6 +405,7 @@ route or page says which scope is missing.
 | Roblox page acquisition, Demographics cards | `universe.analytics:read` | ([The explorer](explorer.md#roblox-parity)) |
 | Map export | `universe.place.luau-execution-session:read` and `:write` | ([Recordings and maps](recordings-and-maps.md#export)) |
 | Map "out of date" check | `asset:read` | falls back to the place version the fleet reports |
+| Roblox crash dumps | `universe.crash-dump:read` (Roblox may allow it on personal keys only) | `OPENCLOUD_OBSERVABILITY_KEY` if set, else `OPENCLOUD_API_KEY`; `TYPETORCH_UNIVERSE_ID` ([crash dumps](fleet-and-alerts.md#roblox-crash-dumps)) |
 | Experience notifications | `user.user-notification:write` | `OPENCLOUD_NOTIFY_KEY` if set, else `OPENCLOUD_API_KEY` ([Notifications](notifications.md)) |
 
 The key is sent only in the `x-api-key` header to Roblox and never logged. The game repo's own Open Cloud key (deploys,

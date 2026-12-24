@@ -93,7 +93,8 @@ bun run typetorch alerts --follow --level critical
   kernel, uptime, last heartbeat. `--watch` redraws every 5 s. Reserved-server access codes are never shown.
 - **`report <seq|artifact|latest> [--branch <b>]`:** what the servers did with one deploy: counts per result, errors
   grouped with the servers that hit them, and the servers still on an older `#seq`. It exits 1 when a server failed or
-  rolled back, and prints the rollback command.
+  rolled back, and prints the rollback command. When the backend reads [Roblox crash dumps](#roblox-crash-dumps), one
+  more line says how many game servers the build crashed (it doesn't change the exit code).
 - **`alerts [--follow] [--level info|warning|critical] [--since <minutes>]`:** the last 60 minutes by default;
   `--follow` keeps printing new ones.
 - **`deploy --wait`** reads the same reports: [Deploy and rollback](deploy-and-rollback.md#wait-and-automatic-rollback).
@@ -122,6 +123,7 @@ In PowerShell, quote `"#42"`.
 | `server_stuck` | warning | CLI and fleet API | servers didn't pick up a deploy (below) |
 | `server_lost` | critical (3+ servers) or warning | fleet API | servers stopped reporting (below) |
 | `fleet_flood` | critical | fleet API | too many never-seen JobIds in a minute (below) |
+| `crash_dumps` | critical | backend | one build crashed 3 or more game servers within 3 hours, by [Roblox's crash dumps](#roblox-crash-dumps); again each time the count doubles |
 | `disk_low` | warning or critical | backend | the backend's data disk is under `TYPETORCH_DISK_WARN_PERCENT` (15) or `TYPETORCH_DISK_CRITICAL_PERCENT` (5) percent free |
 | `backend_*` | below | backend | the backend's own checks of its data ([below](#backend-alerts)) |
 
@@ -177,6 +179,25 @@ milestones on.
 Rules that compare with "before" wait for enough volume, so a small test place stays quiet. Details:
 [Running the backend](backend-operations.md#backend-alerts) and the
 [backend README](https://github.com/typetorch/backend#backend-alerts).
+
+### Roblox crash dumps
+
+A server that crashes sends no closing notice, so the fleet only sees it as [lost](#alerts). Roblox keeps a crash dump
+of it. The backend can read those dumps and tie each one to the build that crashed:
+
+- **Turn it on:** set `OPENCLOUD_OBSERVABILITY_KEY` (else `OPENCLOUD_API_KEY` is used) and `TYPETORCH_UNIVERSE_ID` on
+  the backend. The key needs the `universe.crash-dump:read` scope. Roblox may give that scope to **personal keys
+  only**: a group key gets 403 "Scope not authorized". The API is experimental, so an error or a changed shape is
+  noted and skipped, never fatal.
+- Every 5 minutes the backend fetches new dumps and matches each to the server that crashed: by its JobId when the
+  dump names one, otherwise by place version and time among the servers the fleet marked lost (`likely` or `unsure`).
+  The server gives the build, branch and kernel version.
+- One build crashing 3 or more servers within 3 hours raises the `crash_dumps` alert.
+- `typetorch report` adds a line with the build's crash count.
+- The explorer shows **Crashes by build** on the Fleet page and the dumps on a server's and a deploy's page; the full
+  dump (it may hold free text from the game) needs `sensitive:read`.
+- Dumps are kept 90 days. Routes and matching details:
+  [backend reference](/reference/backend#roblox-crash-dumps).
 
 ## Deploy history
 

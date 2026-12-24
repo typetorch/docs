@@ -83,7 +83,7 @@ or *own controls* leave it out and have their own controls instead.
 
 | Page | What it shows |
 |---|---|
-| Fleet | (*own controls*) the live servers (TPS, memory, players; a Columns picker that also offers the game's [custom columns](live-debug.md)) and the alerts. Every JobId opens `/servers/<JobId>`: its history and, while it runs, the read-only remote debug tabs ([Live servers and alerts](fleet-and-alerts.md#errors-debug-bundles-and-remote-debug)) |
+| Fleet | (*own controls*) the live servers (TPS, memory, players; a Columns picker that also offers the game's [custom columns](live-debug.md)) and the alerts. Every JobId opens `/servers/<JobId>`: its history and, while it runs, the read-only remote debug tabs ([Live servers and alerts](fleet-and-alerts.md#errors-debug-bundles-and-remote-debug)). **Crashes by build** (24 h / 7 d) and each server's and deploy's **Roblox crash dumps** when the backend reads them ([crash dumps](fleet-and-alerts.md#roblox-crash-dumps)) |
 | Live map | (*own controls*) every live server's players on the exported map at once; its routes are owners only ([Live debug](live-debug.md)) |
 | Deploys | (*own controls*) the deploy history, newest first; `/deploys/<seq>` shows one release with before vs after numbers ([Deploy history](fleet-and-alerts.md#deploy-history)) |
 | Errors | (*own controls*) error kinds with their players and servers, drop rules (owners) |
