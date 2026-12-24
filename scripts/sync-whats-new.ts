@@ -73,6 +73,11 @@ const NOTES: Record<string, { first?: string[]; last?: string[]; reword?: Record
 
 const SKIP = [/^readme\b/i, /^release\b/i, /^v?\d+\.\d+\.\d+$/, /^docs?\b/i, /^(tests?|ci|smoke|chore|build)\b/i, /^merge\b/i, /^wip\b/i];
 
+// "(kernel 0.5.11)" in a kernel subject repeats the version the entry already names; another package's version is a requirement and stays.
+function ownVersion(item: string, repo: string): boolean {
+	const m = item.match(/^([a-z-]+)\s+v?\d+\.\d+(?:\.\d+)?$/i);
+	return !!m && m[1].toLowerCase() === repo;
+}
 function clean(subject: string, repo: string): string | undefined {
 	let text = subject.trim();
 	if (SKIP.some((re) => re.test(text))) return undefined;
@@ -82,7 +87,7 @@ function clean(subject: string, repo: string): string | undefined {
 			const kept = inner
 				.split(/[,;]/)
 				.map((item) => item.trim())
-				.filter((item) => item && !/\bplans\/\d+/.test(item) && !/^v?\d+\.\d+\.\d+$/.test(item));
+				.filter((item) => item && !/\bplans\/\d+/.test(item) && !/^v?\d+\.\d+\.\d+$/.test(item) && !ownVersion(item, repo));
 			return kept.length ? `(${kept.join(", ")})` : "";
 		})
 		.replace(/\bplans\/\d+\b/g, "")
@@ -216,7 +221,7 @@ if (pending.length) {
 		"",
 		"On each repo's `main` branch, but in no npm release yet: `bun update` doesn't bring these until the next release.",
 		"The backend has no npm releases: a backend running from `main` (or a Docker image built from it) has them.",
-		"A version after a package's name is the version on `main` that carries the change; it isn't on npm until it's released.",
+		"A version after a package's name is the first version on `main` that has the change. Not every one of them will be released: the next release of a package has all of its entries.",
 	);
 	const dates = [...new Set(pending.map((p) => p.date))].sort().reverse();
 	for (const date of dates) {

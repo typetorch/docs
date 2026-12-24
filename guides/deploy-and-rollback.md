@@ -525,28 +525,34 @@ bun run typetorch kernel soft-shutdown                # later: y/N, then send
 ```
 
 `--yes` doesn't answer the soft shutdown question, and without a terminal and without `--soft-shutdown` nothing is
-sent. The order is signed with the place's prod keys by an owner and expires after 120 s. Before sending, the CLI
-says how many servers will move, can't, or are skipped; progress shows in `typetorch servers` (old servers disappear
+sent. `kernel soft-shutdown` targets the place version of the last kernel deploy recorded on this machine; from
+another machine, pass `--place-version <n>`. The order is signed with the place's prod keys by an owner and expires
+after 120 s. Before sending, the CLI says how many servers will move, can't, or are skipped (when the fleet API is
+set up); progress shows in `typetorch servers` (old servers disappear
 as they empty) and `typetorch alerts` (`soft_shutdown_partial` when some players stayed). Sends are logged to
 `soft-shutdowns.jsonl`.
 
 **Old servers must run kernel 0.5.14+ to obey.** A server on an older kernel ignores the order and runs until it
 closes; so the first kernel deploy that brings 0.5.14 can't soft-shut-down the servers still on the kernel before it.
 
-**Carry state across.** Register handlers on the raw kernel API (`this.ctx.kernel` in a module). There is no framework
-wrapper yet, and the framework's `ServerKernel` type doesn't list it, so TypeScript needs a cast:
+**Carry state across.** Register handlers on the raw kernel API (`this.ctx.kernel` in a **server** module). There is
+no framework wrapper yet, and the framework's `ServerKernel` type doesn't list it, so TypeScript needs a cast. Check
+that the method exists: builds also run on servers with a kernel before 0.5.14, which don't have it.
 
 ```ts
-(this.ctx.kernel as unknown as {
-  onSoftShutdown(handlers: {
+const kernel = this.ctx.kernel as unknown as {
+  onSoftShutdown?(handlers: {
     save: (player: Player) => unknown;
     restore: (player: Player, value: unknown) => void;
     notice?: (seconds: number) => void;
   }): void;
-}).onSoftShutdown({
-  save: (player) => this.rounds.sessionOf(player), // plain data: position, round state, party
-  restore: (player, value) => this.rounds.resume(player, value),
-});
+};
+if (kernel.onSoftShutdown) {
+  kernel.onSoftShutdown({
+    save: (player) => this.rounds.sessionOf(player), // plain data: position, round state, party
+    restore: (player, value) => this.rounds.resume(player, value),
+  });
+}
 ```
 
 Without handlers, players move without state. `save` gets 5 s per player; the value is serialized, kept in the
@@ -560,8 +566,9 @@ round state or a party.
 :::
 
 `/tt status` (kernel 0.5.14) also shows the place version, the job, how the player arrived and the soft shutdown
-counters. Proven live on the TypeTorch test place on 2026-12-24: notice within 11 s, a new public server on the new
-version 22 s after the order, state restored, no kick. Details: the CLI and kernel READMEs ("Soft shutdown").
+counters. Proven live on the TypeTorch test place on 2026-12-24 with one player and one server: notice within 11 s, a
+new public server on the new version 22 s after the order, state restored, no kick. Not measured yet: many servers
+at once, and the limits of TeleportData and of serializing large game values (the kernel reference lists them). Details: the CLI and kernel READMEs ("Soft shutdown").
 
 ## Timings (measured)
 
