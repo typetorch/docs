@@ -935,7 +935,7 @@ service that uses tags.
 > In this classic test `TypeTorch.channel` is `dev` (CLI 0.7.3+; older CLIs report the branch's channel), so stores
 > you split by channel point at dev data. Everything else is your live game's.
 >
-> With CLI 0.22 and kernel 0.5.11 (merged, not on npm yet) the cloud test is a **swap rehearsal** when it can run: the
+> With CLI 0.22+ and kernel 0.5.11+ the cloud test is a **swap rehearsal** when it can run: the
 > place's real kernel boots your live build on a Team Test server and hot-swaps it to the new one. That is a real
 > server: place scripts run there, and it runs with the branch's real channel (`prod` on prod), so channel-split
 > stores point at prod data. `TypeTorchTest` is set when the rehearsal begins, before the swap: the new build sees it

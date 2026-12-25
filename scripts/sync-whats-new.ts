@@ -3,9 +3,6 @@
 //   bun run sync:whats-new                    # from the package checkouts next to this repo (../<repo>)
 //   bun run sync:whats-new --local=/folder    # from <folder>/<repo>
 //
-// It also lists what is merged on each repo's origin/main but in no release yet (and the backend's changes since the
-// newest release), so run `git fetch` too.
-//
 // Run `git fetch --tags` in each checkout first: only tags the checkout has are listed. A release's changes are the
 // commit subjects since the previous tag (merges, "release x.y.z", docs / test / ci commits left out); "(#12)" turns
 // into a PR link and internal plan numbers are dropped. The output depends only on the tags and commits, so re-running
@@ -139,51 +136,6 @@ function releasesOf(repo: string): Release[] {
 
 const all = PACKAGES.map((pkg) => ({ ...pkg, releases: releasesOf(pkg.repo) }));
 
-// Merged on each repo's origin/main but in no release yet (commits after the newest tag), and the backend's changes
-// since the newest release of any package (it has no npm releases: it runs from main or its Docker image). Grouped by
-// commit date, newest first. Run `git fetch` in each checkout first.
-const MAIN = "origin/main";
-// A merged subject that names something not merged yet: "<repo>#<pr>" -> the text to show instead.
-const PENDING_REWORD: Record<string, string> = {
-	"cli#62": "Game Server API client: Team Test servers for the swap rehearsal and preview",
-};
-interface Pending {
-	date: string;
-	title: string;
-	text: string;
-}
-// The package.json version at a commit, so an unreleased entry says which version it ships in (e.g. "Kernel 0.5.14").
-function versionAt(repo: string, sha: string): string | undefined {
-	try {
-		return JSON.parse(git(repo, ["show", `${sha}:package.json`])).version;
-	} catch {
-		return undefined;
-	}
-}
-function pendingOf(repo: string, title: string, range: string[], after = "", released?: string): Pending[] {
-	const out: Pending[] = [];
-	// Newest first: a commit merged before the version bump ships in the nearest newer bumped version.
-	let upcoming: string | undefined;
-	for (const line of git(repo, ["log", "--no-merges", "--format=%cs%x09%H%x09%s", ...range]).split("\n")) {
-		if (!line) continue;
-		const [date, sha, subject] = line.split("\t");
-		if (date <= after) continue;
-		const pr = subject.match(/\(#(\d+)\)\s*$/)?.[1];
-		const reworded = pr && PENDING_REWORD[`${repo}#${pr}`];
-		const text = clean(reworded ? `${reworded} (#${pr})` : subject, repo);
-		const own = released ? versionAt(repo, sha) : undefined;
-		if (own && own !== released) upcoming = own;
-		const named = upcoming ? `${title} ${upcoming}` : title;
-		if (text) out.push({ date, title: named, text });
-	}
-	return out;
-}
-const newestRelease = all.flatMap((p) => p.releases.map((r) => r.date)).sort().at(-1);
-const pending: Pending[] = [
-	...all.flatMap((pkg) => (pkg.releases[0] ? pendingOf(pkg.repo, pkg.title, [`v${pkg.releases[0].version}..${MAIN}`], "", pkg.releases[0].version) : [])),
-	...(newestRelease ? pendingOf("backend", "Backend", [MAIN, "-n", "200"], newestRelease) : []),
-];
-
 const lines: string[] = [
 	"---",
 	"description: What changed in each TypeTorch package, release by release, newest first.",
@@ -214,22 +166,6 @@ const timeline = all
 	.flatMap((pkg) => pkg.releases.map((r) => ({ pkg, r })))
 	.sort((a, b) => (a.r.date === b.r.date ? a.pkg.title.localeCompare(b.pkg.title) : b.r.date.localeCompare(a.r.date)))
 	.slice(0, 20);
-if (pending.length) {
-	lines.push(
-		"",
-		"## Merged, not released yet {#unreleased}",
-		"",
-		"On each repo's `main` branch, but in no npm release yet: `bun update` doesn't bring these until the next release.",
-		"The backend has no npm releases: a backend running from `main` (or a Docker image built from it) has them.",
-		"A version after a package's name is the first version on `main` that has the change. Not every one of them will be released: the next release of a package has all of its entries.",
-	);
-	const dates = [...new Set(pending.map((p) => p.date))].sort().reverse();
-	for (const date of dates) {
-		lines.push("", `### ${date} {#unreleased-${date}}`, "");
-		for (const p of pending.filter((x) => x.date === date)) lines.push(`- **${p.title}:** ${p.text}`);
-	}
-}
-
 lines.push("", "## Recent releases", "", "| Date | Package | Version | Highlights |", "| --- | --- | --- | --- |");
 for (const { pkg, r } of timeline) {
 	// The first sentence only: a note can be several.

@@ -556,7 +556,7 @@ list.
 Execution task: `onInit` and `onStart` of every module, with the real DataStores, MemoryStores, MessagingService and
 HTTP, no players, no place scripts. In that classic test `TypeTorch.channel` is `dev` (CLI 0.7.3+), so stores split
 by channel point at dev data; unsplit stores don't. The `AnalyticsEngine` sends nothing from the test (framework after 0.3.2).
-`workspace:GetAttribute("TypeTorchTest")` is true there. With CLI 0.22 and kernel 0.5.11 (merged, not on npm yet) the
+`workspace:GetAttribute("TypeTorchTest")` is true there. With CLI 0.22+ and kernel 0.5.11+ the
 test is a swap rehearsal when it can run: the live build on a real Team Test server (place scripts run) hot-swaps to
 the new one. It runs with the branch's real channel (`prod` on prod), so channel-split stores point at prod data there.
 `TypeTorchTest` is set when the rehearsal begins, before the swap: the new build sees it, the live build's own boot

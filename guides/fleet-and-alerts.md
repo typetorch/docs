@@ -208,7 +208,7 @@ JobIds, the build's crash dumps and the branch's last deploys. Error text is cle
 bidi characters) and the bundle stays under 48 KB. The backend does nothing else with a draft: it never starts an agent
 and never touches Roblox.
 
-Drafting runs on a developer's machine, when they start it (CLI merged, not on npm yet; it needs the backend's admin
+Drafting runs on a developer's machine, when they start it (CLI 0.22+; it needs the backend's admin
 API key):
 
 ```sh

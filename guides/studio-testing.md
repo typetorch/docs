@@ -141,7 +141,7 @@ tools). Claude Code, from the game repo:
 
 ## Without Studio: a preview server
 
-`typetorch preview <branch>` (CLI 0.22, merged, not on npm yet) starts one **Team Test** server of the place through
+`typetorch preview <branch>` (CLI 0.22+) starts one **Team Test** server of the place through
 Roblox's Game Server API, with no players and no Studio, in about 10 to 20 s. The place's kernel boots the build there,
 and you (or an agent) run Luau on it:
 
@@ -159,8 +159,8 @@ bun run typetorch preview stop --all
   real DataStores and MemoryStores and runs any Luau you send, so turn it on for a test or dev place only, never for a
   production game.
 - **Any branch.** The default branch (`defaultBranch` in `typetorch.json`, usually `prod`) boots on the server as on a
-  reserved server, so the preview runs exactly the live head. **Another branch** needs kernel 0.5.15 in the place
-  (merged, not on npm yet): the CLI signs a one-time branch ticket with the place's prod keys (the key files, as for a
+  reserved server, so the preview runs exactly the live head. **Another branch** needs kernel 0.5.15+ in the
+  place: the CLI signs a one-time branch ticket with the place's prod keys (the key files, as for a
   prod deploy) for this server and the branch's live head, and the kernel swaps the server to that head the real way,
   under that branch's name, channel and rules (a prod-channel branch still takes only prod-channel builds). Nothing is
   stored, and the server then follows that branch's deploys. Tickets are refused on public servers. A dev-branch
@@ -180,7 +180,7 @@ Details: [CLI reference](/reference/cli#preview-a-live-server-to-run-luau-on).
 
 ## A copy of a live server: twin
 
-`typetorch twin <jobId>` (kernel 0.5.13, framework 0.7.9 and CLI 0.22; merged, not on npm yet) copies one live
+`typetorch twin <jobId>` (kernel 0.5.13+, framework 0.7.9+ and CLI 0.22+) copies one live
 server's state into a fresh **Team Test** server running the same build, so a bug seen there can be reproduced on
 demand. `typetorch servers` lists the JobIds.
 

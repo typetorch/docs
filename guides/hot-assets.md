@@ -174,7 +174,7 @@ rebuild();
 
 Servers never load a hot asset's latest version: they load the version the lockfile pins. So rolling assets back is a
 lockfile change, and `typetorch rollback` of a deploy already brings back the older assets with the older build. To
-roll back assets without rolling back the code, use `typetorch assets rollback` (CLI 0.22, merged, not on npm yet):
+roll back assets without rolling back the code, use `typetorch assets rollback` (CLI 0.22+):
 
 ```sh
 bun run typetorch assets rollback Sword --ref HEAD~3      # Sword's entry from the lockfile at that commit

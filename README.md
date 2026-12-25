@@ -60,8 +60,8 @@ flowchart LR
   live servers and alerts, patches the kernel into the place, and runs the Studio loop (`typetorch serve`).
   `typetorch update` keeps it current.
 - **Studio plugin:** attaches Studio to `typetorch serve` by itself, reloads a running playtest on save, publishes hot
-  assets from a panel, and has a Claude tab for `typetorch serve --claude` (it needs `@typetorch/dev-server` 0.4.0,
-  which is not on npm yet; see [remote-claude](guides/remote-claude.md#from-studio)).
+  assets from a panel, and has a Claude tab for `typetorch serve --claude` (it needs `@typetorch/dev-server` 0.4.0+;
+  see [remote-claude](guides/remote-claude.md#from-studio)).
 - **Safe deploys:** a cloud test before every prod publish; on each server a health window that rolls a failing build
   back; `deploy --wait`, which rolls the branch back when a build fails on 20% of servers; a new server plays within
   15 s.
@@ -195,7 +195,7 @@ These Markdown files are also the site at [www.typetorch.dev](https://www.typeto
 served by a Cloudflare Worker. `bun install`, then `bun run docs:dev` for a live preview, `bun run docs:build` to build
 (dead links fail it). New pages go into `.vitepress/sidebar.ts`. `bun run sync:reference` copies the public package
 READMEs into `reference/`; `bun run sync:whats-new` writes `whats-new.md` (the What's new page) from each package
-checkout's release tags next to this repo, plus what is merged on each `origin/main` but not released yet (`git fetch --tags` there first; `--local=<folder>` for checkouts elsewhere). `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
+checkout's release tags next to this repo (`git fetch --tags` there first; `--local=<folder>` for checkouts elsewhere). `bun run deploy` builds and deploys with the Cloudflare CLI (`cf deploy`, config in
 `cloudflare.config.ts`; needs `cf auth login` and Node 22.18+); `bun run deploy:check` is the dry run.
 
 ## Logo

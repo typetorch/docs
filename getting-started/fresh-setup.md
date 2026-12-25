@@ -36,7 +36,7 @@ The scope list `init` shows for the Open Cloud key leaves out `universe.place:wr
 publishes a place file and needs it. Add it to the key for an empty place (the full scope list is in
 [step 6 below](#6-the-open-cloud-api-key-owner)).
 
-- **No experience yet? No Studio needed** (CLI 0.22, merged, not on npm yet). Type `new` at the experience question,
+- **No experience yet? No Studio needed** (CLI 0.22+). Type `new` at the experience question,
   or run `typetorch init --new-experience`. Open Cloud copies Roblox's Baseplate template into a new private
   experience, names it, and fills `typetorch.json` with the new universe and place ids. The key needs
   `universe:write` and `universe.place:write` on top of the usual scopes. The experience belongs to the key's owner
@@ -320,7 +320,7 @@ Add these permissions and select your experience where asked:
 | deploy | `deploy`, `rollback`, `promote`, `approve`, `pin`, `keys rotate` / `resign`, `deployments`, `report`; `settings`, `backend setup`, `access push` | `universe-messaging-service:publish`; DataStore `universe-datastores.objects:read`, plus `:create` and `:update` (the shared deploy number and the [signed settings](../guides/settings.md), below) |
 | place | `kernel deploy`, `kernel restore` | Luau Execution (`universe.place.luau-execution-session:read` and `:write`: the place is patched in a task, no download), and `asset:read` to record the place version; `universe.place:write` to publish a place file: `--replace-place` (step 8), a `--place-file` copy, `kernel restore <file>` |
 
-- **Team Test servers** (CLI 0.22, merged, not on npm yet): the [swap rehearsal](../guides/deploy-and-rollback.md#the-cloud-test)
+- **Team Test servers** (CLI 0.22+): the [swap rehearsal](../guides/deploy-and-rollback.md#the-cloud-test)
   and `typetorch preview` start servers through Roblox's Game Server API with the same Luau Execution scopes, and the
   key's owner needs edit access to the experience. `OPENCLOUD_GAMESERVERS_KEY` in `.env` sets a separate key for them.
 - **The shared deploy number.** Every machine that deploys (your PC, a second PC, remote-claude) takes the next
