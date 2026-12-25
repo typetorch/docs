@@ -4,7 +4,7 @@ description: typetorch infra plan / apply - developer products, game passes, bad
 
 # Products, passes and badges (infra)
 
-`typetorch infra plan` / `apply` (merged in the CLI, not on npm yet: newer than 0.21.1) keep what the experience sells and
+`typetorch infra plan` / `apply` (CLI 0.22+) keep what the experience sells and
 shows in `typetorch.json`, like Terraform: developer products, game passes, badges, localization entries and
 notification strings. The ids Roblox gives them go into `typetorch.infra.lock.json`, which you commit, so the game code
 and every teammate use the same ids.

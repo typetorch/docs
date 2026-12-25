@@ -185,7 +185,7 @@ The [agent playbook](../agents/AGENTS.md) forbids agents to create, read or stor
 agent runs a deploy command anyway, the CLI only writes a proposal (it isn't an interactive terminal), but the build is
 still uploaded with your key: keep keys where agents can't read them (outside the repo, not in the agent's environment).
 
-`typetorch hotfix draft` ([Hotfix drafts](fleet-and-alerts.md#hotfix-drafts), CLI merged, not on npm yet) starts your
+`typetorch hotfix draft` ([Hotfix drafts](fleet-and-alerts.md#hotfix-drafts), CLI 0.22+) starts your
 own Claude Code with `TYPETORCH_AGENT` set and the TypeTorch secrets removed from its environment. Under that variable
 the CLI refuses deploy, approve, reject, upload, promote, rollback, keys, kernel, access, settings, twin, bisect,
 hotfix, preview and the other commands that publish or change the game, and never counts the session as a person at a

@@ -636,7 +636,7 @@ within 30 s.
   older code against data the newer code may already have touched.
 - **Keep DataStore budgets in mind:** a swap must not trigger a reload of every player.
 - **Receipts are recorded where the data is saved**, before `PurchaseGranted`, never only in `persist`.
-- **Never save on a twin.** `typetorch twin` (kernel 0.5.13, framework 0.7.9, not on npm yet) copies a live server's
+- **Never save on a twin.** `typetorch twin` (kernel 0.5.13+, framework 0.7.9+) copies a live server's
   state into a Team Test server of the same place, which uses the same DataStores. Check `TypeTorch.twin.isTwin()`
   before every save, release and receipt write: a twin's restored copy is older than the player's real data
   ([Studio testing](studio-testing.md#a-copy-of-a-live-server-twin)).

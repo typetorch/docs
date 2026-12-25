@@ -19,8 +19,8 @@ game's live player count. See [Mobile app notifications](mobile-notifications.md
 Roblox rules that shape all of this: only players who **opted in** (13 and over) get them; at most 1 per user per day
 per experience (refused at send time), plus an aggregate daily cap across experiences; TypeTorch's own `dailyCap` keeps
 you under it; delivery isn't guaranteed (Roblox scales reach with how often players engage with
-them); the message text is a **notification string** with `{placeholders}`, made in the Creator Dashboard or (CLI,
-merged, not on npm yet) by `typetorch infra apply`: see [Templates](#templates).
+them); the message text is a **notification string** with `{placeholders}`, made in the Creator Dashboard or (CLI
+0.22+) by `typetorch infra apply`: see [Templates](#templates).
 
 Adding them to a game for the first time? The [Playbook](#playbook-adding-notifications-to-a-game) walks through choosing
 kinds that pass Roblox's rules, testing the strings against Roblox's text filter, the game code pattern, preferences and the
@@ -282,7 +282,7 @@ backend's Settings page. Turn it back on any time; `notify pause` stops planning
 
 Each kind's string is made once. Two ways:
 
-- **From the terminal** (CLI merged, not on npm yet): declare it in `typetorch.json` "infra" (`"notifications": {
+- **From the terminal** (CLI 0.22+): declare it in `typetorch.json` "infra" (`"notifications": {
   "streak": { "content": "Your {streak-days} day streak ends soon" } }`) and run `typetorch infra apply`. Roblox's API
   for notification strings is Experimental and its spec says first-party only, but it works with an Open Cloud API key
   that has `universe.notification-string:write` (proven 2026-12-24 on a test universe). The message id lands in

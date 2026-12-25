@@ -149,7 +149,7 @@ A bad build should never take a game down. Five layers catch it, from before the
 ### The cloud test
 
 Before anything is published, the CLI tests the uploaded build on your place's latest published version (what live
-servers run). Since CLI 0.22 (merged, not on npm yet) there are two kinds, and the CLI picks the first that can run:
+servers run). Since CLI 0.22 there are two kinds, and the CLI picks the first that can run:
 
 **Swap rehearsal (the default when it can run).** The CLI starts a real **Team Test** server through Roblox's Game
 Server API (experimental). The place's real kernel boots there and runs the branch's live build. A known value goes
@@ -162,7 +162,7 @@ server is always stopped, also on a failure or Ctrl+C. Measured on the test plac
 - The kernel moves to the candidate only after it accepts a **ticket signed with the place's prod keys**. The ticket
   names that server's JobId, the live build and the candidate, and is valid 14 minutes. The kernel swaps to no other
   build, and that server's fleet alerts, error reports and debug bundles are off while it runs.
-- It needs kernel **0.5.11+** in the place (merged, not on npm yet; then `typetorch kernel deploy`), the signing key
+- It needs kernel **0.5.11+** in the place (then `typetorch kernel deploy`), the signing key
   files for the place on this machine ([Prod signing](prod-signing.md)), and a key that may use the Game Server API:
   `OPENCLOUD_GAMESERVERS_KEY`, else the assets key, with `universe.place.luau-execution-session:read` + `:write` and
   edit access to the universe.
@@ -200,7 +200,7 @@ For both:
 
 ### Bisect: find the first bad build
 
-`typetorch bisect --good <ref> --bad <ref>` (CLI 0.22, merged, not on npm yet) finds the first bad build of a branch
+`typetorch bisect --good <ref> --bad <ref>` (CLI 0.22+) finds the first bad build of a branch
 without rebuilding anything. Every upload is a private asset that loads by id, so the candidates are the branch's
 uploads and deployments between the two refs (refs as in `typetorch test`: `#seq`, asset id, artifact id or commit).
 
@@ -505,7 +505,7 @@ A new, empty place takes `kernel deploy --replace-place --yes` instead
 
 ### Soft shutdown
 
-A soft shutdown (kernel 0.5.14 and CLI 0.22; merged, not on npm yet) moves the players of every old **public** server
+A soft shutdown (kernel 0.5.14+ and CLI 0.22+) moves the players of every old **public** server
 into fresh public servers on the new place version, with their session state, after a kernel update:
 
 1. Each old public server shows a short chat notice, then saves each player's session through the game's
