@@ -424,7 +424,9 @@ folder.Parent = Workspace;
 ```
 
 Connections, Instances you create, threads, and the disconnect functions TypeTorch returns
-(`this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`) all go in the trove.
+(`this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`) all go in the trove. The
+one exception is the world players stand on or look at across a swap (the map, the floor, NPCs): those are handed to
+the next generation instead ([Invisible swaps](#invisible-swaps-the-hard-parts) (b)).
 
 **Cleanups must not touch a trove.** Never call `trove.remove`, `add` or `extend` from inside a cleanup function:
 Trove throws "Cannot call trove.remove() while cleaning". The natural line to write is the broken one:
@@ -708,7 +710,8 @@ What a swap does, by design:
   generation's own threads end at its hard stop.
 - **Client:** the kernel stops the old client generation, then starts the new one. For that moment no game code runs on
   the client, and the old trove has already destroyed what it built. This is intended; the game covers the gap.
-- Every generation after a player's first has `TypeTorch.startInfo.kind === "swap"`.
+- `TypeTorch.startInfo.kind` is `"swap"` in a generation that replaced another in the same server or client, and
+  `"boot"` in a new server's first generation and a player's first client generation.
 
 **(a) Loops that yield.** A round loop (`lobby → play → end`, `task.wait` between phases) dies at the swap, and the next
 generation starts it from the top. Make it resumable: persist a cursor with absolute end times
@@ -749,17 +752,27 @@ down: the gap counts as play time (as above), or `onSwapOut` stamps the time and
 **(b) World Instances the server built.** The map, the maze, NPCs, the floor players stand on: in the trove they are
 destroyed before the next generation starts, so players fall and the world blinks. Hand them over instead:
 
-1. **Keep:** build them outside the trove, under one folder the game owns (not the generation's folder).
+1. **Keep:** on a real swap (`onSwapOut` with `info.next` set), leave them standing instead of destroying them with
+   the trove. Any other stop (shutdown, a failed start) destroys them as usual.
 2. **Stamp:** an attribute that says what they belong to (`folder.SetAttribute("Round", roundId)`), with `roundId` in
-   `persist`. Don't keep the Instances themselves in `persist`.
-3. **Adopt:** the next generation finds the stamped folder that matches its cursor, keeps it, and connects its own
-   handlers (Touched, prompts) in its trove. The folder's cleanup is tied to the round ending, not to the trove.
-4. **Sweep:** after adopting, destroy every stamped Instance nobody adopted (another round, a failed start), and on a
-   generation that starts with no cursor, all of them.
+   `persist`. Find them again by the stamp rather than keeping the Instances in `persist`.
+3. **Adopt:** the next generation finds the stamped Instances that match its cursor, takes them over (its own
+   Touched, prompt and `Died` handlers, in its trove), and rebuilds its objects around them without resetting them:
+   no attribute defaults written over live state, no `LoadCharacter` for a character that is alive.
+4. **Sweep:** after adopting, destroy every stamped Instance nobody adopted (another round, a failed start). A
+   generation that starts with no cursor sweeps them all.
 
-Keep the stamp names stable across builds. A rollback to a build from before the handover knows no stamps, so it builds
-its own world next to the stamped one; the next build that has the sweep clears it. Characters already survive swaps,
-and so do attributes on any Instance that survives: per-Instance state that fits in an attribute needs no handover.
+Characters already survive swaps, and so do attributes on any Instance that survives; a character that is missing or
+dead at resume died in the gap, so handle it as a death. Cleanups that restore something at stop (a part's
+transparency, a model snapped back home) must skip that on a swap, or the player sees it during the gap. **Rollback
+safety:** a build that doesn't know the stamps leaves the world standing and builds a second one. Ship the handover in
+the first build you deploy and in the backup build, so every build a server can roll back to sweeps.
+
+**Clean fallback.** Every resume needs a way out for state it can't use: no cursor, a `persist` key you bumped to `.v2`,
+an Instance that should be there and isn't, a restore that throws. Wrap the resume in `pcall`, destroy what it adopted,
+refund anything the interrupted step had taken (a consumed item, a paid entry), and start the phase cleanly, adopting
+characters rather than respawning them. Never let `onStart` throw on a swap: the kernel rolls back, and the failing
+generation's trove destroys what it adopted. The fallback is the rare path, not the design.
 
 **(c) The client gap.** The gap between the two client generations is by design, so the new generation must pick up
 without the player seeing a restart:
@@ -767,8 +780,12 @@ without the player seeing a restart:
 - On `TypeTorch.startInfo.kind === "swap"`, skip the boot: no blackout, intro, loading screen, menu fade or welcome.
   Go straight to the current state.
 - Keep or quickly redraw what must not blink: draw the first frame from persisted plain data (client `persist` lasts the
-  client's session), or hand client-built Instances over like (b). Server-owned things (Lighting, Workspace) aren't
-  touched by a client swap.
+  client's session), or hand client-built Instances over like (b): kept on a swap, released by the new generation once
+  its own have drawn, with a timed backstop so a resume that fails halfway can't leave them forever. Server-owned
+  things (Lighting, Workspace) aren't touched by a client swap.
+- Keep the gap short: on the resume path, no yield before the first frame (skip preloads and `WaitForChild` on what
+  exists). Even kept visuals freeze while no code runs, so anything code animates (a camera, a shader-like effect,
+  other players' outlines) stalls for the length of the gap.
 - Resume one-shot shows (a countdown, a reveal, a cutscene) from server time, `{ startedAt, endsAt }`: see
   [Animations, cutscenes and minigames](#animations-cutscenes-and-minigames-across-swaps). Restore the camera, the open
   menu and the input mode from persisted state before the first frame.
@@ -1154,7 +1171,8 @@ throws a few harmless ones. Then every server rolls back at once, and every depl
 - [ ] no game code imports `@flamework/*`; no `@flamework/*` or `rbxts-transformer-flamework` in `package.json`
 - [ ] `Dependency<T>()` only in methods and `onInit`/`onStart` (never a constructor, field initializer or module top
       level); cycles broken with `Lazy<T>`
-- [ ] connections, instances, threads in troves; loops only in `onStart` or the trove
+- [ ] connections, instances, threads in troves (world Instances players stand on are handed over instead); loops only
+      in `onStart` or the trove
 - [ ] no cleanup function calls `trove.remove` / `add` / `extend` (child troves from `extend()` need no removal)
 - [ ] `this.ctx.persist` / `playerState` and `Dependency<T>()` assigned in `onInit` or `onStart`, never in field
       initializers

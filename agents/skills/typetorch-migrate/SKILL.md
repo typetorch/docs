@@ -107,7 +107,8 @@ can't be done, ask the user before shipping a visible swap.
      constructors, field initializers and module top level into methods. Then `bun remove` every `@flamework/*` and
      `rbxts-transformer-flamework`, delete `flamework.build`, `flamework.json`, `include/flamework`. Type ids changed
      format: data saved under Flamework ids won't match (flag it). The swap-safety pass is the real work.
-   - Swap safety: everything in `this.trove`, and no cleanup function calls `trove.remove`/`add`/`extend` (it throws
+   - Swap safety: everything in `this.trove` (except world Instances players stand on across a swap: handed over, see
+     below), and no cleanup function calls `trove.remove`/`add`/`extend` (it throws
      while cleaning; before framework 0.5.2 that aborts the whole generation stop; a child from `trove.extend()` is
      cleaned by its parent anyway); `this.ctx.persist`/`playerState` and `Dependency<T>()` assigned in `onInit` or
      `onStart`, never in field initializers or constructors; libraries with module-level setup (Vide's stepper,
@@ -131,8 +132,9 @@ can't be done, ask the user before shipping a visible swap.
      the old client generation before starting the new one, by design); a "ready" message gets the state resent, never
      a respawn; money and per-player state (pass caches, multipliers, pending orders) in `playerState`/`persist`,
      written as it changes; a network handler that yields checks `if (!TypeTorch.running) return` after the yield
-     (handlers run on kernel threads, so the hard stop doesn't end them). Test by swapping mid-round, mid-cutscene,
-     mid-purchase and just after joining.
+     (handlers run on kernel threads, so the hard stop doesn't end them); every resume has a clean fallback (pcall,
+     destroy what it adopted, refund, restart the phase; never throw from `onStart`). Test by swapping mid-round,
+     mid-cutscene, mid-purchase and just after joining.
    - Networking: one `src/shared/net.ts` with `createNetwork<ClientToServer, ServerToClient>()`; server
      `.on`/`.handle` (returns `[value]` or `[false, reason]`)/`.fire...`, client `.fire`/`.invoke`/`.on`; every
      disconnect into the trove; delete all remotes; no template literal types.
