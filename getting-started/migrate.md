@@ -22,6 +22,13 @@ The big idea: **every module must be stoppable and restartable.** A deploy stops
 copy in the same server. Whatever a module made or connected must go away with it, and whatever must survive goes in
 `persist`.
 
+> **The goal of a hot swap is that players don't notice it.** A migration isn't done until a swap at any moment
+> (mid-round, mid-cutscene, mid-purchase) leaves the game exactly as it was: the same round with the same time left,
+> players where they stood, the same screen, the same money. A game that restarts its round, respawns players or replays
+> its intro on a swap still has work left, even when it builds and passes every check. The rules make modules safe to
+> stop; [Invisible swaps](#invisible-swaps-the-hard-parts) covers the rest (round loops, world Instances, the client's
+> gap, handshakes, money, handlers that outlive a swap).
+
 ## Before you start
 
 - Install the tools from [Fresh setup](fresh-setup.md) step 1 (Bun, git, Rokit).
@@ -417,7 +424,9 @@ folder.Parent = Workspace;
 ```
 
 Connections, Instances you create, threads, and the disconnect functions TypeTorch returns
-(`this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`) all go in the trove.
+(`this.trove.add(network.server.x.y.on(...))`, `this.trove.add(TypeTorch.onSwapOut(...))`) all go in the trove. The
+one exception is the world players stand on or look at across a swap (the map, the floor, NPCs): those are handed to
+the next generation instead ([Invisible swaps](#invisible-swaps-the-hard-parts) (b)).
 
 **Cleanups must not touch a trove.** Never call `trove.remove`, `add` or `extend` from inside a cleanup function:
 Trove throws "Cannot call trove.remove() while cleaning". The natural line to write is the broken one:
@@ -448,10 +457,10 @@ Before:
 const cooldowns = new Map<Player, number>(); // lost on every deploy
 ```
 
-After, when it may start over on a deploy:
+After, when starting over on a swap is invisible to players (a cache that refills itself):
 
 ```ts
-private cooldowns = new Map<Player, number>(); // on the instance
+private pathCache = new Map<string, Vector3[]>(); // on the instance
 ```
 
 After, when it must survive a deploy:
@@ -686,6 +695,135 @@ its container ScreenGuis (about 3 MB per swap), a Promise library's pending chai
   bundled module there (outside the generation's folder, so it outlives the generation) and later generations require
   that copy. Its state then survives swaps too, so each generation still removes what it registered through its trove.
 
+### Invisible swaps: the hard parts
+
+The rules above make every module safe to stop. That's necessary, not enough: **the bar is that players don't notice
+the swap.** A game that passes every rule but restarts its round, respawns players in the lobby, replays its intro or
+loses a pending purchase on a swap isn't migrated yet, and no check (`typetorch build`, the checklist, the cloud test)
+catches that for you. These six patterns are where a real game's migration work is. Before writing them, list per realm
+what a player would see change if a swap hit right now: module state, loops that yield, Instances the code built, money
+in flight, what the client needs on its first frame. That list is the plan.
+
+What a swap does, by design:
+
+- **Server:** every `onSwapOut`, then each module's `onStop` and trove, then the new generation starts. The old
+  generation's own threads end at its hard stop.
+- **Client:** the kernel stops the old client generation, then starts the new one. For that moment no game code runs on
+  the client, and the old trove has already destroyed what it built. This is intended; the game covers the gap.
+- `TypeTorch.startInfo.kind` is `"swap"` in a generation that replaced another in the same server or client, and
+  `"boot"` in a new server's first generation and a player's first client generation.
+
+**(a) Loops that yield.** A round loop (`lobby → play → end`, `task.wait` between phases) dies at the swap, and the next
+generation starts it from the top. Make it resumable: persist a cursor with absolute end times
+(`Workspace.GetServerTimeNow()`), split each phase into *enter* (its one-time effects) and *wait*, and let a
+generation that finds a running phase skip straight to the wait.
+
+```ts
+type Phase = "lobby" | "play" | "end";
+const NEXT: Record<Phase, Phase> = { lobby: "play", play: "end", end: "lobby" };
+const LENGTH: Record<Phase, number> = { lobby: 20, play: 180, end: 10 };
+
+private round!: { phase: Phase; endsAt: number };
+
+onInit() {
+	this.round = this.ctx.persist("round.v1", () => ({ phase: "lobby" as Phase, endsAt: 0 }));
+}
+
+onStart() {
+	this.ctx.spawn(() => {
+		for (;;) {
+			if (this.round.endsAt === 0) {
+				this.enter(this.round.phase); // spawns, announcements, items: once per phase, no yields
+				this.round.endsAt = Workspace.GetServerTimeNow() + LENGTH[this.round.phase];
+			}
+			while (Workspace.GetServerTimeNow() < this.round.endsAt) task.wait(0.25);
+			this.round.phase = NEXT[this.round.phase];
+			this.round.endsAt = 0;
+		}
+	});
+}
+```
+
+Write the cursor as it changes, not in `onSwapOut`. Choose a policy for the second or two the swap takes and write it
+down: the gap counts as play time (as above), or `onSwapOut` stamps the time and the next generation adds the gap to
+`endsAt`. Per-actor timers (a stun, a respawn, a creature's next move) work the same way: absolute times in
+`persist` or `playerState`, or in attributes on Instances that survive.
+
+**(b) World Instances the server built.** The map, the maze, NPCs, the floor players stand on: in the trove they are
+destroyed before the next generation starts, so players fall and the world blinks. Hand them over instead:
+
+1. **Keep:** on a real swap (`onSwapOut` with `info.next` set), leave them standing instead of destroying them with
+   the trove. Any other stop (shutdown, a failed start) destroys them as usual.
+2. **Stamp:** an attribute that says what they belong to (`folder.SetAttribute("Round", roundId)`), with `roundId` in
+   `persist`. Find them again by the stamp rather than keeping the Instances in `persist`.
+3. **Adopt:** the next generation finds the stamped Instances that match its cursor, takes them over (its own
+   Touched, prompt and `Died` handlers, in its trove), and rebuilds its objects around them without resetting them:
+   no attribute defaults written over live state, no `LoadCharacter` for a character that is alive.
+4. **Sweep:** after adopting, destroy every stamped Instance nobody adopted (another round, a failed start). A
+   generation that starts with no cursor sweeps them all.
+
+Characters already survive swaps, and so do attributes on any Instance that survives; a character that is missing or
+dead at resume died in the gap, so handle it as a death. Cleanups that restore something at stop (a part's
+transparency, a model snapped back home) must skip that on a swap, or the player sees it during the gap. **Rollback
+safety:** a build that doesn't know the stamps leaves the world standing and builds a second one. Ship the handover in
+the first build you deploy and in the backup build, so every build a server can roll back to sweeps.
+
+**Clean fallback.** Every resume needs a way out for state it can't use: no cursor, a `persist` key you bumped to `.v2`,
+an Instance that should be there and isn't, a restore that throws. Wrap the resume in `pcall`, destroy what it adopted,
+refund anything the interrupted step had taken (a consumed item, a paid entry), and start the phase cleanly, adopting
+characters rather than respawning them. Never let `onStart` throw on a swap: the kernel rolls back, and the failing
+generation's trove destroys what it adopted. The fallback is the rare path, not the design.
+
+**(c) The client gap.** The gap between the two client generations is by design, so the new generation must pick up
+without the player seeing a restart:
+
+- On `TypeTorch.startInfo.kind === "swap"`, skip the boot: no blackout, intro, loading screen, menu fade or welcome.
+  Go straight to the current state.
+- Keep or quickly redraw what must not blink: draw the first frame from persisted plain data (client `persist` lasts the
+  client's session), or hand client-built Instances over like (b): kept on a swap, released by the new generation once
+  its own have drawn, with a timed backstop so a resume that fails halfway can't leave them forever. Server-owned
+  things (Lighting, Workspace) aren't touched by a client swap.
+- Keep the gap short: on the resume path, no yield before the first frame (skip preloads and `WaitForChild` on what
+  exists). Even kept visuals freeze while no code runs, so anything code animates (a camera, a shader-like effect,
+  other players' outlines) stalls for the length of the gap.
+- Resume one-shot shows (a countdown, a reveal, a cutscene) from server time, `{ startedAt, endsAt }`: see
+  [Animations, cutscenes and minigames](#animations-cutscenes-and-minigames-across-swaps). Restore the camera, the open
+  menu and the input mode from persisted state before the first frame.
+- The kernel's `ready` fires when `boot()` returns, not when the game has drawn. Signal your own "first frame" if
+  something waits for it.
+
+**(d) Ready handshakes.** A client that sends "ready" from `onStart` sends it again after every client swap. A server
+that answers "ready" by spawning the character, teleporting to the lobby or handing out starter items respawns the
+player on every swap. Answer it idempotently: a player already in play gets the current state resent, nothing else.
+Also, the server's new generation starts before clients switch, and a message that reaches the client before a listener
+for it exists is dropped (the client says hello before its modules load). Attach `.on` listeners in `onInit` or before
+the first yield, and let the client ask for the state it needs when it's ready instead of counting on a push at swap
+time.
+
+**(e) Money and per-player state.** Everything a player could lose: game-pass ownership caches, multipliers, pending
+purchase orders, trade offers, unclaimed rewards. It goes in `playerState` or `persist`, written when it changes, never
+only in `onSwapOut` or `onStop`. A purchase prompt open during a swap finishes in the new generation, so the order it
+answers must be there. Receipts follow [Player data](../guides/player-data.md): recorded in the profile before
+`PurchaseGranted`.
+
+**(f) Network handlers outlive the hard stop.** The kernel runs each incoming message's handler on its own thread, not
+the generation's, so a `.on` listener parked at a yield (a DataStore call, `UserOwnsGamePassAsync`, `task.wait`) isn't
+ended by the hard stop: it resumes in the old code after its troves are cleaned. Check after every yield:
+
+```ts
+this.trove.add(
+	network.server.shop.buy.on((player, itemId) => {
+		const owns = MarketplaceService.UserOwnsGamePassAsync(player.UserId, VIP_PASS); // yields
+		if (!TypeTorch.running) return; // this generation stopped meanwhile
+		this.grant(player, itemId, owns);
+	}),
+);
+```
+
+**Test it like a player.** On a dev branch, swap (the dev menu's Reload, or a deploy) at the worst moments: mid-round,
+in a cutscene, with a purchase prompt open, in the first seconds after joining, while dead. Nothing you can see may
+change: the same round with the same time left, the same place, the same screen, the same money.
+
 ## 6. Networking
 
 Replace every RemoteEvent and RemoteFunction with one typed network. The kernel owns the only two remotes; a generation
@@ -815,7 +953,8 @@ it from plain data instead of restarting it (or telling the player to start agai
 - **State-driven effects** need no event at all: a tool's idle animation follows "this tool is a child of the character"
   plus a synced atom ([State with charm](../guides/state.md#patterns-that-survive-swaps)).
 - **Cutscenes** are a track plus a camera. Persist `{ startedAt, endsAt }`, and on start resume with
-  `track.TimePosition = elapsed` (skip it when `endsAt` has passed). Players see one camera blip.
+  `track.TimePosition = elapsed` (skip it when `endsAt` has passed). Put the camera back on the persisted shot before
+  the first frame, so nothing jumps.
 
   ```ts
   onStart() {
@@ -994,7 +1133,8 @@ topics you keep still fit, but each one subscribes again on every swap.
 2. [Test in Studio](../guides/studio-testing.md): `bun run typetorch serve` with the Studio plugin, Play. Use the dev menu's Reload to
    test a swap while you play.
 3. Deploy a dev branch (`git switch -c dev`, `bun run typetorch deploy`), open it with `/tt new dev`, play, deploy
-   again while playing. Test player data across two deploys.
+   again while playing, at the worst moments ([Invisible swaps](#invisible-swaps-the-hard-parts)): nothing you can see
+   may change. Test player data across two deploys.
 4. `bun run typetorch test --cloud` on the dev build passes: prod deploys run the same test.
 5. Deploy `prod` from `main` ([fresh setup step 9](fresh-setup.md#9-first-deploy)). A game with live players goes
    through the [go-live checklist](../guides/go-live-checklist.md) first.
@@ -1031,7 +1171,8 @@ throws a few harmless ones. Then every server rolls back at once, and every depl
 - [ ] no game code imports `@flamework/*`; no `@flamework/*` or `rbxts-transformer-flamework` in `package.json`
 - [ ] `Dependency<T>()` only in methods and `onInit`/`onStart` (never a constructor, field initializer or module top
       level); cycles broken with `Lazy<T>`
-- [ ] connections, instances, threads in troves; loops only in `onStart` or the trove
+- [ ] connections, instances, threads in troves (world Instances players stand on are handed over instead); loops only
+      in `onStart` or the trove
 - [ ] no cleanup function calls `trove.remove` / `add` / `extend` (child troves from `extend()` need no removal)
 - [ ] `this.ctx.persist` / `playerState` and `Dependency<T>()` assigned in `onInit` or `onStart`, never in field
       initializers
@@ -1050,6 +1191,11 @@ throws a few harmless ones. Then every server rolls back at once, and every depl
 - [ ] MessagingService topics moved to `TypeTorch.messaging` (kernel 0.3.8), messages under 1 KiB
 - [ ] kernel installed in the place; old game scripts removed
 - [ ] `bun run build` and `bun run typetorch build` pass; a committed tree builds a clean id (no `-dirty`)
+- [ ] **swaps are invisible**: on a dev branch, swaps at the worst moments (mid-round, mid-cutscene, purchase prompt
+      open, just after joining, while dead) changed nothing you could see: same round and time left, same place, same
+      screen, same money ([Invisible swaps](#invisible-swaps-the-hard-parts)); round loops resume from a persisted
+      cursor, world Instances are handed over, the client skips its boot on `startInfo.kind === "swap"`, "ready" answers
+      are idempotent, yielding network handlers check `TypeTorch.running`
 - [ ] a dev branch survived two deploys while you played
 - [ ] errors in the first 30 s after a deploy counted; fixed, or `typetorch.json` `"health"` set above them
 

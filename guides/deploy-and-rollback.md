@@ -72,7 +72,9 @@ Which one runs, first match wins:
 both channels):
 
 1. **Strip:** comments and whitespace go, but every line stays where it was, so error traces and analytics still point
-   at the right line. The compiler's header comment stays.
+   at the right line. The compiler's header comment stays, and so do a module's leading Luau directives (`--!native`,
+   `--!optimize 2`, `--!strict`), each on its own line above the code. CLI 0.22.0 and older drop the directives, so a
+   prod build loses native codegen; until a CLI with the fix is released, `--no-minify` keeps them.
 2. **Define:** `__DEV__` becomes `false` and its dead branches are removed, on dev-channel builds too. React reads
    `__DEV__` (default `false`), so its dev-mode checks and warnings are gone from every uploaded build. If game code sets
    it (`_G.__DEV__ =` or `ReactGlobals.__DEV__ =`), this step is skipped with a warning and your value stands. `--no-minify`

@@ -30,6 +30,20 @@ before you start, whatever the task.
 > the only compiler plugin (its own debug macros, no `rbxts-transform-debug`), darklua for the production pack, and
 > the newest npm versions instead of the template's pins.
 
+## The goal (read before anything else)
+
+**The goal of a hot swap is that players don't notice it.** A migration isn't done until a swap at any moment
+(mid-round, mid-cutscene, mid-purchase) leaves the game exactly as it was: the same round with the same time left,
+players where they stood, the same screen, the same money. A design where a swap restarts the round, respawns players in
+the lobby, replays the intro or drops a pending purchase is not an acceptable trade-off to report as a deviation, however
+big the game: it's unfinished work. `typetorch build`, the checklist and the cloud test all pass for such a game, so
+don't take them as the bar. The swap-safety rules (4.3) make modules safe to stop; making the swap invisible is the
+rest of the work, and the hard parts (round loops that yield, world Instances players stand on, the client's swap gap,
+"ready" handshakes, money in flight, network handlers that outlive a swap) are in
+[Invisible swaps](../getting-started/migrate.md#invisible-swaps-the-hard-parts). Plan them from an inventory of what a
+player would see change if a swap hit right now, and if one of them really can't be done, stop and ask the user before
+shipping a visible swap.
+
 ## Rules (read first, apply always)
 
 1. **Never create, ask for, read, print or store a secret:** Open Cloud API keys, signing key files
@@ -473,7 +487,10 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
 6. **No `_G` or `shared`:** constructor injection, or `persist`.
 7. **`task.spawn`/`delay`/`defer` only through the trove:** `this.trove.add(task.delay(5, fn))`. Replace deprecated
    `spawn`, `delay`, `wait` with `task.*`.
-8. **Instances in the world** that a module creates go in its trove (or an observer's cleanup).
+8. **Instances in the world** that a module creates go in its trove (or an observer's cleanup), except world
+   Instances that players stand on or see across a swap (the map, the floor, NPCs): the trove would destroy them before
+   the next generation starts. Those are kept, stamped, adopted by the next generation and swept (migrate
+   [Invisible swaps](../getting-started/migrate.md#invisible-swaps-the-hard-parts) (b)).
    **Libraries with module-level setup** (connections, ScreenGuis, steppers, pending Promise chains created when the
    module is required; Vide's Heartbeat stepper and TopbarPlus are known ones) leak one copy per swap. Check each
    package's top level. Fix: drive it from the trove
@@ -488,6 +505,12 @@ cutscene that can't resume); never add it by default or as a shortcut around swa
     `game.BindToClose` handlers that only did cleanup; any that must stay bind at most once per server (a persisted
     flag). On a swap, `TypeTorch.onSwapOut` runs first, before any `onStop` or trove cleanup: last-resort work (save
     into `persist`, flush) goes there.
+11. **Invisible swaps** (the goal above). Rules 1-10 pass for a game whose swap restarts its round. Go through
+    [Invisible swaps](../getting-started/migrate.md#invisible-swaps-the-hard-parts) for every module that runs a loop
+    that yields, builds world Instances, boots the client (skip the boot on `TypeTorch.startInfo.kind === "swap"`),
+    answers a "ready" message (idempotently: resend state, never respawn), holds money or per-player state
+    (`playerState`, written as it changes), or yields inside a network handler (`if (!TypeTorch.running) return` after
+    the yield). Test by swapping at the worst moments; nothing a player can see may change.
 
 ### 4.4 Networking
 
