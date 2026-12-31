@@ -9,6 +9,16 @@ The full playbook is `agents/AGENTS.md` in the TypeTorch docs repo
 (https://github.com/typetorch/docs/blob/main/agents/AGENTS.md). Read it when you can; this file carries the essentials.
 Before/after code for every pattern: https://github.com/typetorch/docs/blob/main/getting-started/migrate.md.
 
+## The goal
+
+**The goal of a hot swap is that players don't notice it.** A migration isn't done until a swap at any moment
+(mid-round, mid-cutscene, mid-purchase) leaves the game exactly as it was: the same round with the same time left,
+players where they stood, the same screen, the same money. A swap that restarts the round, respawns players, replays
+the intro or drops a purchase is unfinished work, not a trade-off to report, however big the game; the build, the
+checklist and the cloud test all pass for it. The hard parts are in migrate.md "Invisible swaps: the hard parts"
+(https://github.com/typetorch/docs/blob/main/getting-started/migrate.md#invisible-swaps-the-hard-parts). If one really
+can't be done, ask the user before shipping a visible swap.
+
 ## Rules
 
 1. Never create, ask for, read, print or store secrets: Open Cloud keys, signing key files
@@ -114,6 +124,15 @@ Before/after code for every pattern: https://github.com/typetorch/docs/blob/main
      `task.*` through the trove; `onStop` runs at shutdown (kernel 0.3.2) but not when a server closes mid-swap, so
      it is for short extras, never the only place data is saved (a `BindToClose` that must stay binds once per
      server); keep `onInit` short (a new server's boot waits about 6 s).
+   - Invisible swaps (the goal): round loops resume from a persisted cursor with absolute end times
+     (`Workspace.GetServerTimeNow()`; enter once, then wait); world Instances players stand on or see (map, floor, NPCs)
+     stay out of the trove and are stamped, adopted by the next generation and swept; the client skips its boot
+     (blackout, intro) on `TypeTorch.startInfo.kind === "swap"` and draws the current state at once (the kernel stops
+     the old client generation before starting the new one, by design); a "ready" message gets the state resent, never
+     a respawn; money and per-player state (pass caches, multipliers, pending orders) in `playerState`/`persist`,
+     written as it changes; a network handler that yields checks `if (!TypeTorch.running) return` after the yield
+     (handlers run on kernel threads, so the hard stop doesn't end them). Test by swapping mid-round, mid-cutscene,
+     mid-purchase and just after joining.
    - Networking: one `src/shared/net.ts` with `createNetwork<ClientToServer, ServerToClient>()`; server
      `.on`/`.handle` (returns `[value]` or `[false, reason]`)/`.fire...`, client `.fire`/`.invoke`/`.on`; every
      disconnect into the trove; delete all remotes; no template literal types.
