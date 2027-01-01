@@ -125,7 +125,7 @@ In PowerShell, quote `"#42"`.
 | `server_stuck` | warning | CLI and fleet API | servers didn't pick up a deploy (below) |
 | `server_lost` | critical (3+ servers) or warning | fleet API | servers stopped reporting (below) |
 | `fleet_flood` | critical | fleet API | too many never-seen JobIds in a minute (below) |
-| `exec` | critical (prod) or info (dev) | backend | someone ran a [remote exec](#remote-exec) snippet on a server (who, JobId, rules, label, hash). Dev execs are info, so the webhook's default filter (critical only) doesn't send them; the explorer and `typetorch alerts --level info` show them |
+| `exec` | critical (prod) or info (dev) | backend | someone queued a [remote exec](#remote-exec) snippet for a server (sent before the server answers, so refused and forged requests alert too) (who, JobId, rules, label, hash). Dev execs are info, so the webhook's default filter (critical only) doesn't send them; the explorer and `typetorch alerts --level info` show them |
 | `crash_dumps` | critical | backend | one build crashed 3 or more game servers within 3 hours, by [Roblox's crash dumps](#roblox-crash-dumps); again each time the count doubles |
 | `disk_low` | warning or critical | backend | the backend's data disk is under `TYPETORCH_DISK_WARN_PERCENT` (15) or `TYPETORCH_DISK_CRITICAL_PERCENT` (5) percent free |
 | `backend_*` | below | backend | the backend's own checks of its data ([below](#backend-alerts)) |
