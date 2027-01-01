@@ -43,8 +43,9 @@ can't be done, ask the user before shipping a visible swap.
    `/tt grant`.
 9. No CI for the game, ever (the owner's rule): never add `.github/workflows`, actions or hosted CI to the game repo,
    never suggest them.
-10. The game always runs on the kernel and framework: never a start script of your own instead, not even for a first
-    test. Rules 1-2 make keys, deploys and publishing user steps; the kernel doesn't need keys to run. The key steps
+10. **Never ship a game that runs without TypeTorch.** Never delete, disable or skip the kernel or the framework boot,
+    and never add your own `Script` / `LocalScript` that starts the game's code, not even for a first test. Missing
+    keys are not a reason: rules 1-2 make keys, deploys and publishing user steps; the kernel doesn't need keys to run. The key steps
     and real deploys stay the normal path; only when the user wants the game playable before the keys exist, build
     the place with the game baked in as its backup (docs `getting-started/fresh-setup.md` "Publish before you have
     keys") and the user publishes it. If you can't get the game onto the kernel, stop and tell the user.

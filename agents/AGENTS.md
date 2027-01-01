@@ -10,6 +10,14 @@ approving. You finish with a numbered "What you need to do" list that tells them
 This covers a **new game** too ("Fresh setup path" below), not only migrations. Read Rules and "What you need to do"
 before you start, whatever the task.
 
+> [!CAUTION]
+> **Never ship a game that runs without TypeTorch.** The TypeTorch kernel (in the place) starts the game, and the
+> framework (`src/server/boot.ts`, `src/client/boot.ts`) runs it. Never delete, disable or skip them, and never add your
+> own `Script` or `LocalScript` that starts the game's code directly. Not "for now", not "to test", not "until the keys
+> exist". Such a game may seem to work, but it isn't a TypeTorch game: no DEV button, no TypeTorch logs, no live updates.
+> **No keys yet? The kernel runs without keys** ([Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys)).
+> **Can't get it running through the kernel? Stop and tell the user.** Don't build a way around it. Details: rule 11.
+
 - Human guides: [fresh setup](../getting-started/fresh-setup.md), [migrate](../getting-started/migrate.md) (before/after
   code for every pattern), [player data](../guides/player-data.md), [hot assets](../guides/hot-assets.md).
 - **Today** means it exists in the code now. **Planned** means it doesn't exist yet: never tell the user to use it.
@@ -94,14 +102,20 @@ shipping a visible swap.
     the new one, or a dirty/dev build on prod and a deploy without a durable head. When a command refuses, report the
     refusal and its reason to the user ([Operating a live game](../guides/operating-a-live-game.md#recovery)); don't
     retry with the flag.
-11. **The game always runs on the kernel and the framework.** Never replace them with a start script of your own (a
-    `Script` that requires the game's modules, bare `print` instead of the framework's logs), not even for a first
-    test: such a place has no dev menu, no kernel or framework logs and no hot-swap. Rules 1 and 2 say who does keys, deploys and
-    publishes (the user). They don't mean the kernel needs keys to run. The normal path stays the key steps and real
-    deploys in the user's list. Only when the user wants the game playable before the keys exist, build the place with
-    the game baked in as its backup build ([Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys))
-    and put "publish it from Studio" in the user's list. When you can't get the game onto the kernel at all, stop and
-    tell the user what is missing. Don't work around it, and don't publish or deploy yourself.
+11. **Never ship a game that runs without TypeTorch.**
+    - **What it means:** the kernel (`ServerScriptService.TypeTorchKernel` and its two sibling folders, from
+      `node_modules/@typetorch/kernel`) starts the game, and the framework's `startServer` / `startClient` in
+      `src/*/boot.ts` runs it. Both stay, always.
+    - **Never:** delete or disable the kernel; publish a place without it; add your own `Script` or `LocalScript` that
+      requires the game's modules; use bare `print` instead of `$print`. Not even for a first test. Such a game may
+      seem to work, but it has no DEV button, no TypeTorch logs and no live updates.
+    - **"No keys" is not a reason.** Rules 1 and 2 say *who* does keys, deploys and publishing (the user). They don't
+      mean the kernel needs keys to run: it doesn't. The normal path is still the key steps and real deploys in the
+      user's list. Only if the user wants the game playable before the keys exist, build the place with the game baked
+      in ([Publish before you have keys](../getting-started/fresh-setup.md#publish-before-you-have-keys)) and put "publish it from Studio" in the user's list.
+    - **Stuck? Stop and tell the user** what is missing. Don't build a workaround, and don't publish or deploy yourself.
+    - **Check before you say "done":** in a joined game, F9 > Server shows `[TypeTorch] kernel <version> ...` and the
+      DEV button is there. If you can't check it, say it isn't verified.
 
 ## Step 1: Detect
 
