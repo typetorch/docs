@@ -125,6 +125,7 @@ In PowerShell, quote `"#42"`.
 | `server_stuck` | warning | CLI and fleet API | servers didn't pick up a deploy (below) |
 | `server_lost` | critical (3+ servers) or warning | fleet API | servers stopped reporting (below) |
 | `fleet_flood` | critical | fleet API | too many never-seen JobIds in a minute (below) |
+| `exec` | critical (prod) or info (dev) | backend | someone ran a [remote exec](#remote-exec) snippet on a server (who, JobId, rules, label, hash). Dev execs are info, so the webhook's default filter (critical only) doesn't send them; the explorer and `typetorch alerts --level info` show them |
 | `crash_dumps` | critical | backend | one build crashed 3 or more game servers within 3 hours, by [Roblox's crash dumps](#roblox-crash-dumps); again each time the count doubles |
 | `disk_low` | warning or critical | backend | the backend's data disk is under `TYPETORCH_DISK_WARN_PERCENT` (15) or `TYPETORCH_DISK_CRITICAL_PERCENT` (5) percent free |
 | `backend_*` | below | backend | the backend's own checks of its data ([below](#backend-alerts)) |
@@ -352,7 +353,7 @@ happens. It needs kernel 0.6.0+ on the server, a backend with the exec route, an
 
 **Exec is as powerful as a prod deploy.** The snippet can do anything the server can: read and change player data,
 write DataStores, call HTTP, kick or teleport players. It is signed with your main prod key, the same key as prod
-deploys. The checks below stop accidents and an agent acting alone; they can't stop something that holds your key. The
+deploys. The checks below stop accidents and make an agent ask first; they can't stop something that holds your key. The
 protection against a rogue agent on your PC is **detection, not prevention**: every exec is audited on the backend
 (append-only, with the full bytecode) and raises an alert, exactly like deploys. Phone or hardware co-signing for
 deploys, pins, settings and exec together is a later, separate project.
@@ -399,9 +400,11 @@ bun run typetorch exec grant --job <JobId>                # y/N; 15 minutes (--m
 bun run typetorch exec revoke                             # end it now
 ```
 
-`--job` is required: there are no grants for every server. A grant is refused when the terminal isn't interactive, so an
-agent can't make one, and a grant file that names no server or lasts longer than 30 minutes never counts. Without a y
-or a grant, `exec` stops with exit code 2 and prints the grant command for you. Dev-rules servers don't ask.
+`--job` is required: there are no grants for every server. The CLI won't make a grant without an interactive terminal,
+and a grant file that names no server or lasts longer than 30 minutes never counts. The grant file itself is plain JSON
+in `.typetorch/`, so the gate guards against accidents, not against something that can write files on your PC: the
+audit and alerts cover that. Without a y or a grant, `exec` stops with exit code 2 and prints the grant command for
+you. Dev-rules servers don't ask.
 
 **Output is game data.** What comes back (printed lines, returns, errors) was written by game code and, through it,
 players. The CLI strips control, bidi and zero-width characters before printing it, and `--json` marks the answer
@@ -415,7 +418,9 @@ Luau: fine for reading values, not for heavy work.
 **What is audited.**
 - The backend: an append-only table of every exec (who, from which address, the JobId, branch, rules, the `--label`,
   the bytecode's hash and the full bytecode, the signer's fingerprint, the outcome and time), listed on the Audit tab,
-  and an alert on every exec (error level on prod, info on dev). It never sees your source and never stores the answer.
+  and an `exec` alert on every exec: `critical` on prod (the webhook sends it at its default filter), `info` on dev
+  (not sent to the webhook at its default filter, which is critical only). It never sees your source and never stores
+  the answer.
 - The server: one log line per exec with the signer's fingerprint, counters in its status, and the heartbeat's exec
   count: the explorer marks the server **exec'd**. Treat an exec'd prod server as untrusted until it closes, and
   close it when you are done: a [soft shutdown](deploy-and-rollback.md#soft-shutdown) moves its players to new servers
@@ -425,12 +430,17 @@ Luau: fine for reading values, not for heavy work.
 
 **Exit codes.** 0 ok, 1 the snippet errored (the error and traceback are printed in red), 2 refused: exec off, no y or
 grant, `rules_mismatch` (the backend's row was stale: try again after the next heartbeat), `keys_pending` (a new server
-that hasn't loaded its key asset yet), a signature the server doesn't trust, the rate limit. `--json` prints the answer
-with `"untrusted": true`.
+that hasn't loaded its key asset yet), a signature the server doesn't trust, the rate limit, a kernel without exec
+(`op_not_allowed` / `not_supported`: `typetorch kernel deploy`, then new servers). The backend can also refuse before
+queueing, for example 429 `exec_quota` (each caller's daily exec quota) or 503 `exec_audit_unavailable` (it can't record
+the exec, so it queues none); the local log then says `not_queued`, and nothing ran. A snippet that ran and raised an
+error is always exit 1, even if its message looks like a refusal code. `--json` prints the answer with
+`"untrusted": true`.
 
-**API keys.** `typetorch exec` uses `TYPETORCH_ADMIN_TOKEN`. An API key can exec only through a role holding
-`fleet:exec`, which no built-in role has (not even admin): `typetorch roles create exec --permissions fleet:exec`, then
-`typetorch apikeys create <name> --role exec`. The snippet still has to be signed with the main key.
+**API keys.** `typetorch exec` uses `TYPETORCH_ADMIN_TOKEN`. An API key can exec only with the built-in `exec` role,
+a fixed role that holds `fleet:exec` only (the `admin` role doesn't include it, and no key or user has it by default):
+`typetorch apikeys create <name> --role exec`. Only the admin token or an owner can grant it. The snippet still has to
+be signed with the main key.
 
 ## Debugging endpoints
 

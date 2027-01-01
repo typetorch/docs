@@ -852,8 +852,8 @@ bun run typetorch exec <JobId> --file probe.luau --label "round probe"
 ```
 
 **Exec is as powerful as a prod deploy.** A snippet can read and change anything the server can: player data,
-DataStores, HTTP. It is signed with the owner's main prod key. The CLI's checks stop accidents and an agent acting
-alone; they don't stop something that holds the key. What protects the game from a rogue agent on the owner's PC is
+DataStores, HTTP. It is signed with the owner's main prod key. The CLI's checks stop accidents and make you ask the
+owner first; they don't stop something that holds the key. What protects the game from a rogue agent on the owner's PC is
 detection (every exec is audited on the backend with its full bytecode and raises an alert), not prevention, the same
 as for deploys.
 
