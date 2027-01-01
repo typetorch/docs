@@ -529,8 +529,8 @@ prod build, so your `$print` / `$warn` lines compile to nothing, as on any prod 
 and only new servers get it. The kernel treats it as an emergency, because to the kernel the backup is what runs when
 nothing else can (below). Move to real deploys (steps 6 to 9) as soon as you can.
 
-**Never ship a hand-written start script instead** (a `Script` that requires your modules directly): the game then runs
-without the kernel and the framework, with no dev menu, no kernel or framework logs and no hot-swap.
+**Never ship a game without the kernel instead** (for example a `Script` you wrote that starts your modules directly).
+That game may seem to work, but it isn't a TypeTorch game: no DEV button, no TypeTorch logs, no live updates.
 
 1. **Build the game as a prod build.** This only compiles on your machine: no key, nothing sent to Roblox.
 
